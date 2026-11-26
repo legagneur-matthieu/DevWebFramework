@@ -15,7 +15,7 @@ class printer {
      * @return \form Formulaire d'export
      */
     public static function PDF($content, $filename, $landscape = 0) {
-        $content = '<html><head><meta charset="UTF-8"><title>' . $filename . '</title></head><body>' . $content . '</body></html>';
+        $content = '<html><head><meta charset="UTF-8"><title>' . htmlspecialchars($filename, ENT_QUOTES, "UTF-8") . '</title></head><body>' . $content . '</body></html>';
         $key = "PDF_" . sha1($content);
         $_SESSION[$key] = $content;
         export_dwf::add_files([

@@ -1,7 +1,6 @@
 <?php
 
 /**
- * CETTE CLASSE EST EXPERIMENTALE ET N'A PAS ETE TESTÉE !
  * Cette classe sert à blacklister une liste de plages d'adresses IP en les redirigeant vers un autre site
  * 
  * @author LEGAGNEUR Matthieu <legagneur.matthieu@gmail.com> 
@@ -23,7 +22,6 @@ class ip_access {
     private $_redir;
 
     /**
-     * CETTE CLASSE EST EXPERIMENTALE ET N'A PAS ETE TESTÉE !
      * Cette classe sert à blacklister une liste de plages d'adresses IP en les redirigeant vers un autre site
      * 
      * 
@@ -31,31 +29,34 @@ class ip_access {
      * @param string $error_redir url de redirection (duckduckgo par defaut)
      */
     public function __construct($array_ip, $error_redir = "http://duckduckgo.com/") {
-        $this->_ips = $ip;
+        $this->_ips = $array_ip;
         $this->_redir = $error_redir;
-        $remote_addr = $this->ipv4_to_int($_SERVER["REMOTE_ADDR"]);
         $find = false;
-        if (count($remote_addr) == 4) {
-            foreach ($this->_ips as $value) {
-                $debut = $this->ipv4_to_int($value[0]);
-                $fin = $this->ipv4_to_int($value[1]);
-                if (count($debut) == 4 and count($fin) == 4 and $debut <= $remote_addr and $fin >= $remote_addr) {
-                    $find = true;
+        $addr = (isset($_SERVER["REMOTE_ADDR"]) ? $_SERVER["REMOTE_ADDR"] : "");
+        if (filter_var($addr, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4)) {
+            $remote_addr = $this->ipv4_to_int($addr);
+            if (!empty($remote_addr)) {
+                foreach ($this->_ips as $value) {
+                    $debut = $this->ipv4_to_int($value[0]);
+                    $fin = $this->ipv4_to_int($value[1]);
+                    if (!empty($debut) and !empty($fin) and $debut <= $remote_addr and $fin >= $remote_addr) {
+                        $find = true;
+                    }
                 }
             }
-        } else {
-            $remote_addr = $this->ipv6_to_int($_SERVER["REMOTE_ADDR"]);
-            if ($_SERVER["REMOTE_ADDR"] != "::1") {
+        } elseif ($addr != "::1") {
+            $remote_addr = $this->ipv6_to_int($addr);
+            if (!empty($remote_addr)) {
                 foreach ($this->_ips as $value) {
                     $debut = $this->ipv6_to_int($value[0]);
                     $fin = $this->ipv6_to_int($value[1]);
-                    if ($debut <= $remote_addr and $fin >= $remote_addr) {
+                    if (!empty($debut) and !empty($fin) and $debut <= $remote_addr and $fin >= $remote_addr) {
                         $find = true;
                     }
                 }
             }
         }
-        if (!$find) {
+        if ($find) {
             $this->redir();
         }
     }
@@ -67,18 +68,20 @@ class ip_access {
      * @return string ip formatée
      */
     private function ipv4_to_int($ip) {
-        explode(".", $ip);
-        $i = 0;
-        while (isset($ip[$i])) {
-            if ($ip[$i] < 100 and $ip[$i] >= 10) {
-                $ip[$i] = "0" . $ip[$i];
-            } elseif ($ip[$i] < 10) {
-                $ip[$i] = "00" . $ip[$i];
-            }
-            $i++;
+        $parts = explode(".", $ip);
+        if (count($parts) != 4) {
+            return "";
         }
         $n_ip = "";
-        foreach ($ip as $d) {
+        foreach ($parts as $d) {
+            if (!is_numeric($d) or $d < 0 or $d > 255) {
+                return "";
+            }
+            if ($d < 10) {
+                $d = "00" . $d;
+            } elseif ($d < 100) {
+                $d = "0" . $d;
+            }
             $n_ip .= $d;
         }
         return $n_ip;
@@ -91,20 +94,8 @@ class ip_access {
      * @return string ip formatée
      */
     private function ipv6_to_int($ip) {
-        return strtr(bin2hex(inet_pton($ip)), [
-            ["a" => "10"],
-            ["b" => "11"],
-            ["c" => "12"],
-            ["d" => "13"],
-            ["e" => "14"],
-            ["f" => "15"],
-            ["A" => "10"],
-            ["B" => "11"],
-            ["C" => "12"],
-            ["D" => "13"],
-            ["E" => "14"],
-            ["F" => "15"],
-        ]);
+        $bin = inet_pton($ip);
+        return ($bin !== false ? bin2hex($bin) : "");
     }
 
     /**

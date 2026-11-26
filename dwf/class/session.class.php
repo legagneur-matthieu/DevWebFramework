@@ -13,8 +13,16 @@ class session {
      * @param boolean $regenerate_id l'id de la session doit-il étre régénérée : à mettre à false si utilisé dans un service !
      */
     public static function start($regenerate_id = true) {
-        $host = explode(':', $_SERVER['HTTP_HOST'])[0];
-        if (filter_var($host, FILTER_VALIDATE_IP) and !filter_var($host, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE)) {
+        $host = (isset($_SERVER["HTTP_HOST"]) ? $_SERVER["HTTP_HOST"] : "");
+        if (!empty($host) and $host[0] === "[") {
+            $host = trim(explode("]", substr($host, 1))[0]);
+        } else {
+            $host = explode(":", $host)[0];
+        }
+        $host = strtolower($host);
+        $loopback = in_array($host, ["127.0.0.1", "::1", "::ffff:127.0.0.1", "localhost"], true);
+        $prive = (filter_var($host, FILTER_VALIDATE_IP) and !filter_var($host, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE));
+        if ($loopback or $prive) {
             ini_set("session.cookie_secure", "0");
         } else {
             ini_set("session.cookie_secure", "1");

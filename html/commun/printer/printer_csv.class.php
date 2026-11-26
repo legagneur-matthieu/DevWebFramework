@@ -12,7 +12,15 @@ class printer_csv {
         header("Content-type:text/csv; charset=UTF-8");
         $csv = "";
         foreach ($content as $row) {
-            $csv .= "\"" . implode("\";\"", $row) . "\"" . PHP_EOL;
+            $cells = [];
+            foreach ($row as $cell) {
+                $cell = str_replace(["\r\n", "\r"], "\n", (string) $cell);
+                if (!empty($cell) and in_array($cell[0], ["=", "+", "-", "@"], true) and !preg_match('/^[+\-]?\d+([.,]\d+)?$/', $cell)) {
+                    $cell = "'" . $cell;
+                }
+                $cells[] = str_replace("\"", "\"\"", $cell);
+            }
+            $csv .= "\"" . implode("\";\"", $cells) . "\"" . PHP_EOL;
         }
         echo $csv;
     }

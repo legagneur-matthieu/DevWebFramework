@@ -333,7 +333,7 @@ class math {
      * @return boolean La variable est-il un boolean ? (true/false)
      */
     public static function is_bool($nb) {
-        return (!is_object($nb) and ( (boolean) $nb) == $nb);
+        return (!is_object($nb) and ( (boolean) $nb) === $nb);
     }
 
     /**

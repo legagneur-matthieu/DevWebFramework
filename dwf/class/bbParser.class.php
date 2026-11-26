@@ -36,21 +36,42 @@ class bbParser {
      * @return string HTML
      */
     public function getHtml($str) {
-        return nl2br(preg_replace([
-            "#\[b\](.*?)\[/b\]#si",
-            "#\[i\](.*?)\[/i\]#si",
-            "#\[u\](.*?)\[/u\]#si",
-            "#\[hr\]#si",
-            "#\[url href=([^\]]*)\]([^\[]*)\[/url\]#i",
-            "#\[img\]([^\[]*)\[/img\]#i"
-                        ], [
-            "<b>\\1</b>",
-            "<i>\\1</i>",
-            "<u>\\1</u>",
-            "<hr />",
-            '<a href="\\1" target="_blank" rel="nofollow">\\2</a>',
-            '<img src="\\1" alt=""/>'
-                        ], $str));
+        $safe_url = function ($url) {
+            $url = trim((string) $url);
+            $probe = preg_replace("/\s+/", "", $url);
+            if (preg_match("/^([a-z][a-z0-9+.-]*):/i", $probe, $m)) {
+                if (!in_array(strtolower($m[1]), ["http", "https", "mailto", "tel"], true)) {
+                    return false;
+                }
+            }
+            return $url;
+        };
+        $str = preg_replace_callback("#\[url href=([^\]]*)\]([^\[]*)\[/url\]#i", function ($m) use ($safe_url) {
+            $href = $safe_url($m[1]);
+            $text = htmlspecialchars($m[2], ENT_QUOTES, "UTF-8");
+            if ($href === false) {
+                return $text;
+            }
+            return '<a href="' . htmlspecialchars($href, ENT_QUOTES, "UTF-8") . '" target="_blank" rel="nofollow">' . $text . '</a>';
+        }, $str);
+        $str = preg_replace_callback("#\[img\]([^\[]*)\[/img\]#i", function ($m) use ($safe_url) {
+            $src = $safe_url($m[1]);
+            if ($src === false) {
+                return "";
+            }
+            return '<img src="' . htmlspecialchars($src, ENT_QUOTES, "UTF-8") . '" alt=""/>';
+        }, $str);
+        $str = preg_replace_callback("#\[b\](.*?)\[/b\]#si", function ($m) {
+            return "<b>" . htmlspecialchars($m[1], ENT_QUOTES, "UTF-8") . "</b>";
+        }, $str);
+        $str = preg_replace_callback("#\[i\](.*?)\[/i\]#si", function ($m) {
+            return "<i>" . htmlspecialchars($m[1], ENT_QUOTES, "UTF-8") . "</i>";
+        }, $str);
+        $str = preg_replace_callback("#\[u\](.*?)\[/u\]#si", function ($m) {
+            return "<u>" . htmlspecialchars($m[1], ENT_QUOTES, "UTF-8") . "</u>";
+        }, $str);
+        $str = preg_replace("#\[hr\]#si", "<hr />", $str);
+        return nl2br($str);
     }
 
 }

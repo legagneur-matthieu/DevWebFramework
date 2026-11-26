@@ -66,7 +66,7 @@ class bdd extends singleton {
     /**
      * Cette fonction sert à sécuriser une variable destinée à être enregistrée en base de données 
      * contre les attaques SQL et JavaScript.
-     * Cette fonction est systématiquement utilisée dans les méthodes "query" et "fetch" de la class bdd
+     * Cette méthode n'est plus utilisée par query() ni fetch() (requêtes préparées PDO).
      * 
      * @deprecated since version 21.23.08 remplacé par la méthode static bdd:p()
      * @param string $var variable à protégée
@@ -79,8 +79,10 @@ class bdd extends singleton {
     /**
      * Cette fonction sert à sécuriser une variable destinée à être enregistrée en base de données 
      * contre les attaques SQL et JavaScript.
-     * Cette fonction est systématiquement utilisée dans les méthodes "query" et "fetch" de la class bdd
+     * Elle n'est plus utilisée par les méthodes query() et fetch(), qui s'appuient sur les requêtes préparées PDO.
+     * L'échappement HTML doit être réalisé à l'affichage.
      * 
+     * @deprecated Cette méthode n'est plus utilisée par le framework. Conservée pour compatibilité.
      * @param string $var variable à protégée
      * @return string variable protégé
      */
@@ -101,9 +103,10 @@ class bdd extends singleton {
     }
 
     /**
-     * Cette fonction supprime les protections de la fonction protect_var() afin que la variable puisse être 
+     * Cette fonction supprime les protections de la fonction p() afin que la variable puisse être 
      * reexploitée sans problème.
      * 
+     * @deprecated Cette méthode n'est plus utilisée par le framework. Conservée pour compatibilité.
      * @param string $var variable à afficher
      * @return string variable affichée
      */
@@ -137,7 +140,7 @@ class bdd extends singleton {
 
     /**
      * Exécute une requête type update, insert ou delete.
-     * Pour plus de securité: voir la méthode protect_var.
+     * Pour plus de sécurité, les requêtes sont préparées (paramètres PDO). L'échappement HTML se fait à l'affichage.
      *
      * @param string|statement $statement requête SQL
      * @param array $params paramètres à associer dans la requête préparé exemple : ":id"=>$id
@@ -157,7 +160,7 @@ class bdd extends singleton {
 
     /**
      * Exécute une requête type select et renvoie un tableau à deux dimensions contenant les données.     * 
-     * Pour plus de securité: voir la méthode protect_var.
+     * Pour plus de sécurité, les requêtes sont préparées (paramètres PDO). L'échappement HTML se fait à l'affichage.
      * 
      * @param string|statement $statement requête SQL
      * @param array $params paramètres à associer dans la requête préparé exemple : ":id"=>$id

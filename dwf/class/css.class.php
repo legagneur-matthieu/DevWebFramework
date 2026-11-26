@@ -76,7 +76,7 @@ class css {
             }
             $str .= "}";
         }
-        return compact_css::css_minify($str);
+        return preg_replace("#</\s*style#i", "", compact_css::css_minify($str));
     }
 
 }

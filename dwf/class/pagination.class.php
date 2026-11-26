@@ -21,7 +21,10 @@ class pagination {
         }
         $lim1 = (int) ($_GET[$get] - 1) * $per_page;
         $lim2 = $lim1 + $per_page;
-        $nb_page = (int) ($count_all / $per_page) + 1;
+        $nb_page = (int) ceil($count_all / $per_page);
+        if ($nb_page < 1) {
+            $nb_page = 1;
+        }
         return [$lim1, $lim2, $count_all, $nb_page];
     }
 
@@ -36,7 +39,7 @@ class pagination {
         if ($nb_page != 1) {
             $ul = tags::ul(["class" => "pagination pagination-sm"]);
             for ($i = 1; $i <= $nb_page; $i++) {
-                $li = tags::li(html_structures::a_link("?p" . $i, $i));
+                $li = tags::li(html_structures::a_link("?" . $get . "=" . $i, $i));
                 if ($_GET[$get] == $i) {
                     $li->set_attr("class", "active");
                 }

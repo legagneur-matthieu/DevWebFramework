@@ -157,7 +157,7 @@ class GitRepo {
                     if (!is_dir($reference) || !is_dir($reference . '/.git')) {
                         throw new Exception('"' . $reference . '" is not a git repository. Cannot use as reference.');
                     } else if (strlen($reference)) {
-                        $reference = "--reference " . realpath($reference);
+                        $reference = realpath($reference);
                     }
                     $repo->clone_remote($source, $reference);
                 } else {
@@ -265,7 +265,7 @@ class GitRepo {
             2 => array('pipe', 'w'),
         );
         $pipes = array();
-        $resource = proc_open(Git::get_bin(), $descriptorspec, $pipes);
+        $resource = proc_open(escapeshellarg(Git::get_bin()), $descriptorspec, $pipes);
 
         $stdout = stream_get_contents($pipes[1]);
         $stderr = stream_get_contents($pipes[2]);
@@ -336,7 +336,7 @@ class GitRepo {
      * @return  string
      */
     public function run($command) {
-        return $this->run_command(Git::get_bin() . " " . $command);
+        return $this->run_command(escapeshellarg(Git::get_bin()) . " " . $command);
     }
 
     /**
@@ -367,9 +367,15 @@ class GitRepo {
      */
     public function add($files = "*") {
         if (is_array($files)) {
-            $files = '"' . implode('" "', $files) . '"';
+            $escaped = array();
+            foreach ($files as $file) {
+                $escaped[] = escapeshellarg($file);
+            }
+            $files = implode(" ", $escaped);
+        } else {
+            $files = escapeshellarg($files);
         }
-        return $this->run("add $files -v");
+        return $this->run("add " . $files . " -v");
     }
 
     /**
@@ -384,7 +390,13 @@ class GitRepo {
      */
     public function rm($files = "*", $cached = false) {
         if (is_array($files)) {
-            $files = '"' . implode('" "', $files) . '"';
+            $escaped = array();
+            foreach ($files as $file) {
+                $escaped[] = escapeshellarg($file);
+            }
+            $files = implode(" ", $escaped);
+        } else {
+            $files = escapeshellarg($files);
         }
         return $this->run("rm " . ($cached ? '--cached ' : '') . $files);
     }
@@ -415,7 +427,7 @@ class GitRepo {
      * @return  string
      */
     public function clone_to($target) {
-        return $this->run("clone --local " . $this->repo_path . " $target");
+        return $this->run("clone --local " . escapeshellarg($this->repo_path) . " " . escapeshellarg($target));
     }
 
     /**
@@ -429,7 +441,7 @@ class GitRepo {
      * @return  string
      */
     public function clone_from($source) {
-        return $this->run("clone --local $source " . $this->repo_path);
+        return $this->run("clone --local " . escapeshellarg($source) . " " . escapeshellarg($this->repo_path));
     }
 
     /**
@@ -444,7 +456,11 @@ class GitRepo {
      * @return  string
      */
     public function clone_remote($source, $reference) {
-        return $this->run("clone $reference $source " . $this->repo_path);
+        $cmd = "clone";
+        if (!empty($reference)) {
+            $cmd .= " --reference " . escapeshellarg($reference);
+        }
+        return $this->run($cmd . " " . escapeshellarg($source) . " " . escapeshellarg($this->repo_path));
     }
 
     /**
@@ -471,7 +487,7 @@ class GitRepo {
      * @return  string
      */
     public function create_branch($branch) {
-        return $this->run("branch $branch");
+        return $this->run("branch " . escapeshellarg($branch));
     }
 
     /**
@@ -485,7 +501,7 @@ class GitRepo {
      * @return  string
      */
     public function delete_branch($branch, $force = false) {
-        return $this->run("branch " . (($force) ? '-D' : '-d') . " $branch");
+        return $this->run("branch " . (($force) ? '-D' : '-d') . " " . escapeshellarg($branch));
     }
 
     /**
@@ -556,7 +572,7 @@ class GitRepo {
      * @return  string
      */
     public function checkout($branch) {
-        return $this->run("checkout $branch");
+        return $this->run("checkout " . escapeshellarg($branch));
     }
 
     /**
@@ -569,7 +585,7 @@ class GitRepo {
      * @return  string
      */
     public function merge($branch) {
-        return $this->run("merge $branch --no-ff");
+        return $this->run("merge " . escapeshellarg($branch) . " --no-ff");
     }
 
     /**
@@ -595,7 +611,7 @@ class GitRepo {
         if ($message === null) {
             $message = $tag;
         }
-        return $this->run("tag -a $tag -m " . escapeshellarg($message));
+        return $this->run("tag -a " . escapeshellarg($tag) . " -m " . escapeshellarg($message));
     }
 
     /**
@@ -608,7 +624,7 @@ class GitRepo {
      * @return	array				Available repository tags.
      */
     public function list_tags($pattern = null) {
-        $tagArray = explode("\n", $this->run("tag -l $pattern"));
+        $tagArray = explode("\n", $this->run("tag -l " . (is_string($pattern) and $pattern !== "" ? escapeshellarg($pattern) : "")));
         foreach ($tagArray as $i => &$tag) {
             $tag = trim($tag);
             if ($tag == '') {
@@ -629,7 +645,7 @@ class GitRepo {
      * @return string
      */
     public function push($remote, $branch) {
-        return $this->run("push --tags $remote $branch");
+        return $this->run("push --tags " . escapeshellarg($remote) . " " . escapeshellarg($branch));
     }
 
     /**
@@ -642,7 +658,7 @@ class GitRepo {
      * @return string
      */
     public function pull($remote, $branch) {
-        return $this->run("pull $remote $branch");
+        return $this->run("pull " . escapeshellarg($remote) . " " . escapeshellarg($branch));
     }
 
     /**
@@ -655,7 +671,7 @@ class GitRepo {
         if ($format === null)
             return $this->run('log');
         else
-            return $this->run('log --pretty=format:"' . $format . '"');
+            return $this->run('log --pretty=format:' . escapeshellarg($format));
     }
 
     /**

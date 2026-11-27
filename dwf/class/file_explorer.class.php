@@ -27,7 +27,7 @@ class file_explorer {
     public function __construct($dir, $root = null) {
         $candidate = (($root === null or $root === "") ? getcwd() : $root);
         $resolved = realpath($candidate);
-        $this->_root = ($resolved !== false and is_dir($resolved) ? $this->normalize_path($resolved) : false);
+        $this->_root = (($resolved !== false and is_dir($resolved)) ? $this->normalize_path($resolved) : false);
         $realdir = $this->resolve_in_root($dir);
         ?>
         <script type="text/javascript" nonce="<?= csp::get_nonce() ?>">

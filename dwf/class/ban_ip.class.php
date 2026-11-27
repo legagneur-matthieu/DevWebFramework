@@ -17,6 +17,10 @@ class ban_ip {
      * @param int $ban_time Temps de bannisement de l'IP
      */
     public function __construct($ban_time = 3600) {
+        $remote = (isset($_SERVER["REMOTE_ADDR"]) ? $_SERVER["REMOTE_ADDR"] : "");
+        if (empty($remote) or in_array($remote, ["127.0.0.1", "::1", "::ffff:127.0.0.1"], true)) {
+            return;
+        }
         $data = [
             ["id", "int", true],
             ["ip", "string", false],
@@ -26,7 +30,7 @@ class ban_ip {
         ];
         new entity_generator($data, "banip", false, true);
         application::$_bdd->query("delete from banip where mt<'" . bdd::p(microtime(true) - $ban_time) . "';");
-        $where = "ip='" . bdd::p($_SERVER["REMOTE_ADDR"]) . "'";
+        $where = "ip='" . bdd::p($remote) . "'";
         if (banip::get_count($where) > 0) {
             $ip = banip::get_table_array($where);
             $ip = banip::get_from_id($ip[0]["id"]);
@@ -44,7 +48,7 @@ class ban_ip {
             }
             $ip->set_nb_req($ip->get_nb_req() + 1);
         } else {
-            banip::ajout($_SERVER["REMOTE_ADDR"], microtime(true), 0, 0);
+            banip::ajout($remote, microtime(true), 0, 0);
             $ip = banip::get_table_array($where);
             $ip = banip::get_from_id($ip[0]["id"]);
         }

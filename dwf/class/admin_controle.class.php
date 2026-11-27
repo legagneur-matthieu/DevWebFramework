@@ -131,8 +131,9 @@ class admin_controle {
      * Affiche le formulaire d'ajout
      */
     private function ajout_form() {
-        $this->ajout_exec();
         $form = new form();
+        $form->csrf_token();
+        $this->ajout_exec($form);
         foreach ($this->_structure as $element) {
             if (!$element[2]) {
                 switch ($element[1]) {
@@ -176,9 +177,10 @@ class admin_controle {
 
     /**
      * Exécution du formulaire d'ajout
+     * @param form $form Formulaire porteur du jeton CSRF
      */
-    private function ajout_exec() {
-        if (isset($_POST["admin_form_ajout"])) {
+    private function ajout_exec($form) {
+        if (isset($_POST["admin_form_ajout"]) and $form->csrf_check()) {
             $req = "INSERT INTO " . bdd::p($this->_entity) . " (";
             $key = "";
             $value = "";
@@ -208,9 +210,10 @@ class admin_controle {
         $url = application::get_url(["action", "id"]);
         $entity = $this->_entity;
         $object = $entity::get_from_id($_GET["id"]);
-        $this->modif_exec($object, $url);
-        echo html_structures::a_link($url, html_structures::glyphicon("arrow-left", "") . " Retour", "btn btn-primary");
         $form = new form();
+        $form->csrf_token();
+        $this->modif_exec($form, $object, $url);
+        echo html_structures::a_link($url, html_structures::glyphicon("arrow-left", "") . " Retour", "btn btn-primary");
         foreach ($this->_structure as $element) {
             if (!$element[2]) {
                 $geter = "get_" . $element[0];
@@ -260,11 +263,12 @@ class admin_controle {
     /**
      * Exécution du formulaire de modification
      * 
+     * @param form $form Formulaire porteur du jeton CSRF
      * @param object $object l'entity a modifier
      * @param string $url application::get_url(array("action","id"));
      */
-    private function modif_exec($object, $url) {
-        if (isset($_POST["admin_form_modif"])) {
+    private function modif_exec($form, $object, $url) {
+        if (isset($_POST["admin_form_modif"]) and $form->csrf_check()) {
             foreach ($this->_structure as $element) {
                 if (!$element[2]) {
                     $seter = "set_" . $element[0];
@@ -280,7 +284,9 @@ class admin_controle {
      */
     private function supp_form() {
         $url = application::get_url(["action", "id"]);
-        $this->supp_exec($url);
+        $form = new form("form-inline");
+        $csrf = $form->csrf_token();
+        $this->supp_exec($form, $url);
         $entity = $this->_entity;
         $data = $entity::get_table_array("id=:id;", [":id" => (int) $_GET["id"]]);
         foreach ($data as $key => $value) {
@@ -302,11 +308,11 @@ class admin_controle {
             }
         }
         js::datatable("supp_datatable");
-        $form = new form("form-inline");
         echo tags::tag("p", ["class" => "text-center"], "ETES VOUS SUR DE VOULOIR SUPPRIMER CETTE ELÉMENT :") .
         html_structures::table($this->_head, $data, "supp_datatable") .
         $form->get_open_form() .
         $form->hidden("admin_form_supp", "1") .
+        $csrf .
         $form->submit("btn-danger", "Oui") .
         html_structures::a_link($url, "Non", "btn btn-primary") .
         $form->get_close_form();
@@ -315,10 +321,11 @@ class admin_controle {
     /**
      * Exécution du formulaire de suppression
      * 
+     * @param form $form Formulaire porteur du jeton CSRF
      * @param string $url application::get_url(array("action","id"));
      */
-    private function supp_exec($url) {
-        if (isset($_POST["admin_form_supp"])) {
+    private function supp_exec($form, $url) {
+        if (isset($_POST["admin_form_supp"]) and $form->csrf_check()) {
             $entity = $this->_entity;
             $entity::delete_by_id($_GET["id"]);
             js::redir(strtr($url, ["&amp;" => "&"]));

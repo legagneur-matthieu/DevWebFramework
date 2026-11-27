@@ -3,6 +3,7 @@
 /**
  * Cette classe permet d'utiliser des outils d'IA en passant par les endpoint de pollinations 
  *
+ * @deprecated Conservée à titre historique. Les endpoints publics et gratuits de Pollinations sont devenus payants.
  * @author LEGAGNEUR Matthieu <legagneur.matthieu@gmail.com>
  */
 class pollinations {

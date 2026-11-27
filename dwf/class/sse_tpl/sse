@@ -18,9 +18,15 @@ class sse {
         header('Connection: keep-alive');
         header('X-Accel-Buffering: no');
         foreach (sse_event::get_collection("user" . (session::get_auth() ? " in (0,:id)" : "=0") . " and id in (SELECT MAX(id) FROM sse_event GROUP BY event)", [":id" => session::get_user_id()]) as $sse) {
-            echo "event: {$sse->get_event()}\ndata: {$sse->get_data}\n";
+            $event = str_replace(["\r", "\n"], "", (string) $sse->get_event());
+            $data = str_replace("\r\n", "\n", (string) $sse->get_data());
+            $data = str_replace("\r", "\n", $data);
+            $payload = "";
+            foreach (explode("\n", $data) as $line) {
+                $payload .= "data: {$line}\n";
+            }
+            echo "event: {$event}\n{$payload}\n";
         }
-        echo "\n";
         ob_flush();
         flush();
     }

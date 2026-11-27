@@ -27,17 +27,23 @@ class update_dwf {
             if (!file_exists($path . '.git')) {
                 $this->create_git($path);
             }
-            $dwf_path = dirname(realpath($path . ".git"));
-            exec("cd \"" . $dwf_path . "\"");
+            $git_dir = realpath($path . ".git");
+            if ($git_dir === false or !is_dir($git_dir)) {
+                dwf_exception::warning_exception(632);
+                return;
+            }
+            $dwf_path = dirname($git_dir);
+            $git = "git -C " . escapeshellarg($dwf_path) . " ";
+            $repo = escapeshellarg($this->_dwf_repo);
             if (isset($_POST["dwf_update"])) {
-                exec("git pull " . $this->_dwf_repo);
+                exec($git . "pull " . $repo);
                 js::alertify_alert("DWF a été mis à jour !");
             }
             $local_tags = [];
             $remote_tags = [];
-            exec("git fetch " . $this->_dwf_repo, $out);
-            exec("git describe --tags", $local_tags);
-            exec("git ls-remote --tags " . $this->_dwf_repo, $remote_tags);
+            exec($git . "fetch " . $repo, $out);
+            exec($git . "describe --tags", $local_tags);
+            exec($git . "ls-remote --tags " . $repo, $remote_tags);
             $maj = $this->compare_version($local_tags, $remote_tags);
             echo html_structures::table(["Version GIT courante", "Version DWF courante", "Dernière version DWF disponible", "Status / Mise à jour"], [
                 [$out[0], $maj["local"], $maj["remote"],
@@ -61,12 +67,18 @@ class update_dwf {
      * @param string $path Racine de DWF
      */
     private function create_git($path) {
-        $dwf_path = dirname(realpath($path . "dwf"));
-        exec("cd \"" . $dwf_path . "\"");
-        exec("git init");
-        exec("git remote add origin " . $this->_dwf_repo);
-        exec("git fetch " . $this->_dwf_repo);
-        exec("git reset origin/master");
+        $dwf_dir = realpath($path . "dwf");
+        if ($dwf_dir === false) {
+            dwf_exception::warning_exception(632);
+            return;
+        }
+        $dwf_path = dirname($dwf_dir);
+        $git = "git -C " . escapeshellarg($dwf_path) . " ";
+        $repo = escapeshellarg($this->_dwf_repo);
+        exec($git . "init");
+        exec($git . "remote add origin " . $repo);
+        exec($git . "fetch " . $repo);
+        exec($git . "reset origin/master");
         js::alertify_alert($dwf_path . ".git introuvable ! <br />Création de .git depuis la dernière version de DWF ... <br />OK !");
     }
 

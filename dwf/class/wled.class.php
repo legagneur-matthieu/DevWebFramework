@@ -38,11 +38,13 @@ class wled {
         }
         $curl = curl_init($this->_url . $params);
         curl_setopt($curl, CURLOPT_RETURNTRANSFER, 1);
+        curl_setopt($curl, CURLOPT_CONNECTTIMEOUT, 5);
+        curl_setopt($curl, CURLOPT_TIMEOUT, 10);
         curl_exec($curl);
         if (\PHP_VERSION_ID < 80500) {
-            curl_close($ch);
+            curl_close($curl);
         }
-        unset($ch);
+        unset($curl);
         $this->params = [];
     }
 

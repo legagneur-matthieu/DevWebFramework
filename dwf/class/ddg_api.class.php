@@ -4,6 +4,7 @@
  * Cette classe contient les résultats d'une requête à duckduckgo <br />
  * Il est recommandé de passer par (new ddg())->api() ou ddg_api::query() pour récuperer une instance de cette classe
  * 
+ * @deprecated Conservée à titre historique. L'API Instant Answer ne couvre pas la recherche web ni le filtre site:, et le scraping HTML est bloqué. Un moteur dédié est prévu ultérieurement.
  * @author LEGAGNEUR Matthieu <legagneur.matthieu@gmail.com>
  */
 #[IgnoreCheckPHPDoc]

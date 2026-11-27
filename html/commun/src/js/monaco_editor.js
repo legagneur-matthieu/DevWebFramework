@@ -1,4 +1,7 @@
 $(document).ready(function () {
+    function monaco_csrf() {
+        return $("#monaco_editor").attr("data-monaco-csrf") || "";
+    }
     var editor = null;
     var editor_type = null;
     var file = null;
@@ -40,6 +43,7 @@ $(document).ready(function () {
         function monaco_save_request() {
             $.post("./services/index.php", {
                 "service": "s_monaco_editor",
+                "csrf": monaco_csrf(),
                 "action": "write",
                 "file": btoa(file.fullpath),
                 "data": base64_encode(htmlspecialchars(editor.getValue()))}, function (data) {
@@ -76,6 +80,7 @@ $(document).ready(function () {
                 };
                 $.post("./services/index.php", {
                     "service": "s_monaco_editor",
+                    "csrf": monaco_csrf(),
                     "action": "read",
                     "file": btoa(file.fullpath)
                 }, function (data) {
@@ -90,6 +95,7 @@ $(document).ready(function () {
                 if (contexted_object.ext == "DIR") {
                     $.post("./services/index.php", {
                         "service": "s_monaco_editor",
+                        "csrf": monaco_csrf(),
                         "action": "addfile",
                         "path": btoa(contexted_object.fullpath),
                         "name": btoa(filename)
@@ -105,6 +111,7 @@ $(document).ready(function () {
                 } else {
                     $.post("./services/index.php", {
                         "service": "s_monaco_editor",
+                        "csrf": monaco_csrf(),
                         "action": "addfile",
                         "path": btoa(contexted_object.path),
                         "name": btoa(filename)
@@ -129,6 +136,7 @@ $(document).ready(function () {
             if (editor_type == "php") {
                 $.post("./services/index.php", {
                     "service": "s_monaco_editor",
+                    "csrf": monaco_csrf(),
                     "action": "format",
                     "code": base64_encode(htmlspecialchars(editor.getValue()))
                 }, function (data) {
@@ -207,6 +215,7 @@ $(document).ready(function () {
             if (contexted_object.ext != "DIR") {
                 $.post("./services/index.php", {
                     "service": "s_monaco_editor",
+                    "csrf": monaco_csrf(),
                     "action": "adddir",
                     "path": btoa(contexted_object.path),
                     "name": btoa(name)
@@ -225,6 +234,7 @@ $(document).ready(function () {
             } else {
                 $.post("./services/index.php", {
                     "service": "s_monaco_editor",
+                    "csrf": monaco_csrf(),
                     "action": "adddir",
                     "path": btoa(contexted_object.fullpath),
                     "name": btoa(name)
@@ -248,6 +258,7 @@ $(document).ready(function () {
             if (new_name != null) {
                 $.post("./services/index.php", {
                     "service": "s_monaco_editor",
+                    "csrf": monaco_csrf(),
                     "action": "rename",
                     "file": btoa(contexted_object.fullpath),
                     "name": btoa(new_name)
@@ -268,6 +279,7 @@ $(document).ready(function () {
             if (confirm("Êtes vous sur de vouloir supprimer " + contexted_object.fullpath)) {
                 $.post("./services/index.php", {
                     "service": "s_monaco_editor",
+                    "csrf": monaco_csrf(),
                     "action": "delete",
                     "file": btoa(contexted_object.fullpath)
                 }, function (data) {

@@ -14,31 +14,42 @@ class s_monaco_editor {
         (new php_header())->content_type("json");
         if (session::get_val("monaco_editor")) {
             if (isset($_POST["file"])) {
-                $file = base64_decode($_POST["file"]);
-                while ($file != ($file = strtr($file, [".." => "."])));
-                if ($this->is_allowed_file($file = "." . $file)) {
+                $file = $this->resolve_in_project(base64_decode($_POST["file"]), true);
+                if ($file !== false) {
                     switch ($_POST["action"]) {
                         case "read":
                             $this->read($file);
                             break;
                         case "write":
-                            $this->write($file, htmlspecialchars_decode(base64_decode($_POST["data"])));
+                            if ($this->csrf_ok()) {
+                                $this->write($file, htmlspecialchars_decode(base64_decode($_POST["data"])));
+                            }
                             break;
                         case "delete":
-                            $this->delete($file);
+                            if ($this->csrf_ok()) {
+                                $this->delete($file);
+                            }
                             break;
                         case "rename":
-                            $this->rename($file, base64_decode($_POST["name"]));
+                            if ($this->csrf_ok()) {
+                                $this->rename($file, (isset($_POST["name"]) ? base64_decode($_POST["name"]) : ""));
+                            }
                             break;
                     }
+                } else {
+                    echo json_encode(["error" => true, "msg" => "Path forbiden"]);
                 }
             } else {
                 switch ($_POST["action"]) {
                     case "adddir":
-                        $this->adddir(base64_decode($_POST["path"]), base64_decode($_POST["name"]));
+                        if ($this->csrf_ok()) {
+                            $this->adddir((isset($_POST["path"]) ? base64_decode($_POST["path"]) : ""), (isset($_POST["name"]) ? base64_decode($_POST["name"]) : ""));
+                        }
                         break;
                     case "addfile":
-                        $this->addfile(base64_decode($_POST["path"]), base64_decode($_POST["name"]));
+                        if ($this->csrf_ok()) {
+                            $this->addfile((isset($_POST["path"]) ? base64_decode($_POST["path"]) : ""), (isset($_POST["name"]) ? base64_decode($_POST["name"]) : ""));
+                        }
                         break;
                     case "format":
                         $this->format(htmlspecialchars_decode(base64_decode($_POST["code"])));
@@ -49,31 +60,125 @@ class s_monaco_editor {
     }
 
     /**
-     * Verifie si le dossier ou fichier est accéssible
-     * @param string $file chemain du dossier ou fichier
-     * @return boolean autorisé ou non autorisé
+     * Vérifie le jeton CSRF de l'éditeur (comparaison en temps constant)
+     * @return bool CSRF valide ou non
      */
-    private function is_allowed_file($file) {
-        return in_array($file, $this->crawler());
+    private function csrf_ok() {
+        $expected = session::get_val("monaco_editor_csrf");
+        $got = (isset($_POST["csrf"]) ? $_POST["csrf"] : "");
+        if (is_string($expected) and !empty($expected) and is_string($got) and hash_equals($expected, $got)) {
+            return true;
+        }
+        echo json_encode(["error" => true, "msg" => "CSRF Invalide !"]);
+        return false;
     }
 
     /**
-     * Crawl les dossiers du projet
-     * @param string $dir dossier a crawl
-     * @return array Liste des fichiers et dossier 
+     * Racine du projet (dossier parent du service)
+     * @return string|false Racine du projet
      */
-    private function crawler($dir = "..") {
-        $files = [$dir];
-        foreach (glob($dir . "/*") as $file) {
-            if (!strpos($file, "src/compact") and!strpos($file, ".sqlite")) {
-                if (is_dir($file)) {
-                    $files = array_merge($files, $this->crawler($file));
-                } else {
-                    $files[] = $file;
-                }
-            }
+    private function project_root() {
+        $root = realpath(__DIR__ . "/..");
+        return ($root !== false ? $this->normalize_path($root) : false);
+    }
+
+    /**
+     * Normalise les séparateurs de chemin
+     * @param string $path Chemin
+     * @return string Chemin normalisé
+     */
+    private function normalize_path($path) {
+        return rtrim(str_replace("\\", "/", $path), "/");
+    }
+
+    /**
+     * Vérifie qu'un chemin réel est situé dans la racine du projet
+     * @param string $realpath Chemin réel
+     * @return bool
+     */
+    private function is_inside_project($realpath) {
+        $root = $this->project_root();
+        if ($root === false or $realpath === false or $realpath === "") {
+            return false;
         }
-        return $files;
+        $realpath = $this->normalize_path($realpath);
+        return ($realpath === $root or str_starts_with($realpath, $root . "/"));
+    }
+
+    /**
+     * Résout un chemin fourni par l'éditeur et le confine à la racine du projet
+     * @param string $user_path Chemin envoyé par l'interface
+     * @param bool $must_exist Le fichier ou dossier doit déjà exister
+     * @return string|false Chemin réel, ou false si hors projet
+     */
+    private function resolve_in_project($user_path, $must_exist = true) {
+        $root = $this->project_root();
+        if ($root === false or !is_string($user_path) or str_contains($user_path, "\0")) {
+            return false;
+        }
+        $user_path = str_replace("\\", "/", $user_path);
+        $absolute = (str_starts_with($user_path, "/") or preg_match("#^[A-Za-z]:/#", $user_path));
+        if ($absolute) {
+            $candidate = $user_path;
+        } else {
+            $user_path = preg_replace("#^\\./+#", "", $user_path);
+            $candidate = $root . "/" . $user_path;
+        }
+        if ($must_exist) {
+            $real = realpath($candidate);
+            if ($real === false or !$this->is_inside_project($real)) {
+                return false;
+            }
+            return $real;
+        }
+        $parent = realpath(dirname($candidate));
+        $base = basename($candidate);
+        if ($parent === false or !$this->is_inside_project($parent) or !$this->is_safe_name($base)) {
+            return false;
+        }
+        return $this->normalize_path($parent) . "/" . $base;
+    }
+
+    /**
+     * Vérifie qu'un nom de fichier ou de dossier ne permet pas une traversée
+     * @param string $name Nom
+     * @return bool
+     */
+    private function is_safe_name($name) {
+        if (!is_string($name) or $name === "" or $name === "." or $name === "..") {
+            return false;
+        }
+        if (str_contains($name, "/") or str_contains($name, "\\") or str_contains($name, "\0") or str_contains($name, "..")) {
+            return false;
+        }
+        return true;
+    }
+
+    /**
+     * Indique si un fichier ou dossier est essentiel au projet (non supprimable)
+     * @param string $file Chemin réel
+     * @return bool
+     */
+    private function is_protected($file) {
+        $root = $this->project_root();
+        if ($root === false) {
+            return true;
+        }
+        $file = $this->normalize_path($file);
+        $protected = [
+            $root,
+            $root . "/index.php",
+            $root . "/class",
+            $root . "/class/config.class.php",
+            $root . "/class/page.class.php",
+            $root . "/class/entity",
+            $root . "/class/entity/index.php",
+            $root . "/services",
+            $root . "/services/index.php",
+            $root . "/class/websocket",
+            $root . "/class/websocket/index.php",
+        ];
+        return in_array($file, $protected, true);
     }
 
     /**
@@ -81,6 +186,10 @@ class s_monaco_editor {
      * @param string $file Fichier
      */
     private function read($file) {
+        if (is_dir($file)) {
+            echo json_encode(["error" => true, "msg" => "Path forbiden"]);
+            return;
+        }
         echo json_encode(["data" => file_get_contents($file)]);
     }
 
@@ -90,6 +199,10 @@ class s_monaco_editor {
      * @param string $data Contenu
      */
     private function write($file, $data) {
+        if (is_dir($file)) {
+            echo json_encode(["error" => true, "msg" => "Path forbiden"]);
+            return;
+        }
         echo json_encode((@file_put_contents($file, $data) !== false ? ["error" => false, "msg" => "Datas writed in $file"] : ["error" => true, "msg" => "Datas NOT Writed in $file"]));
     }
 
@@ -98,24 +211,7 @@ class s_monaco_editor {
      * @param string $file Dossier ou fichier
      */
     private function delete($file) {
-        if (!in_array($file, [
-                    "..",
-                    "../",
-                    "../index.php",
-                    "../class",
-                    "../class/",
-                    "../class/config.class.php",
-                    "../class/page.class.php",
-                    "../class/entity",
-                    "../class/entity/",
-                    "../class/entity/index.php",
-                    "../class/service",
-                    "../class/service/",
-                    "../class/service/index.php",
-                    "../class/websocket",
-                    "../class/websocket/",
-                    "../class/websocket/index.php",
-                ])) {
+        if (!$this->is_protected($file)) {
             if (is_dir($file)) {
                 echo json_encode(($this->rmdir($file) ? ["error" => false, "msg" => "$file deleted !"] : ["error" => true, "msg" => "$file NOT deleted !"]));
             } else {
@@ -129,7 +225,7 @@ class s_monaco_editor {
     /**
      * Vide et supprime un dossier
      * @param string $dir Dossier à supprimer
-     * @return type
+     * @return bool
      */
     private function rmdir($dir) {
         foreach (glob($dir . "/*") as $file) {
@@ -148,8 +244,16 @@ class s_monaco_editor {
      * @param string $name Nouveau nom
      */
     private function rename($file, $name) {
-        $name = strtr($name, [".." => "", "/" => ""]);
-        if (rename($file, strtr($file, [basename($file) => $name]))) {
+        if (!$this->is_safe_name($name) or $this->is_protected($file)) {
+            echo json_encode(["error" => true, "msg" => "File was not renamed !"]);
+            return;
+        }
+        $dest = $this->normalize_path(dirname($file)) . "/" . $name;
+        if (file_exists($dest) or !$this->is_inside_project(dirname($file))) {
+            echo json_encode(["error" => true, "msg" => "File was not renamed !"]);
+            return;
+        }
+        if (rename($file, $dest)) {
             echo json_encode(["error" => false, "msg" => "File renamed"]);
         } else {
             echo json_encode(["error" => true, "msg" => "File was not renamed !"]);
@@ -162,15 +266,20 @@ class s_monaco_editor {
      * @param string $name Nom du nouveau dossier
      */
     private function adddir($path, $name) {
-        $name = strtr($name, ["." => "", "/" => ""]);
-        if ($this->is_allowed_file($path = "." . $path)) {
-            if (mkdir("{$path}/{$name}")) {
-                echo json_encode(["error" => false, "msg" => "The directory {$path}/{$name} was created"]);
-            } else {
-                echo json_encode(["error" => true, "msg" => "The directory {$path}/{$name} can not be create"]);
-            }
-        } else {
+        $parent = $this->resolve_in_project($path, true);
+        if ($parent === false or !is_dir($parent) or !$this->is_safe_name($name)) {
             echo json_encode(["error" => true, "msg" => "Path forbiden"]);
+            return;
+        }
+        $dest = $this->normalize_path($parent) . "/" . $name;
+        if (file_exists($dest)) {
+            echo json_encode(["error" => true, "msg" => "The directory {$dest} can not be create"]);
+            return;
+        }
+        if (mkdir($dest)) {
+            echo json_encode(["error" => false, "msg" => "The directory {$dest} was created"]);
+        } else {
+            echo json_encode(["error" => true, "msg" => "The directory {$dest} can not be create"]);
         }
     }
 
@@ -180,15 +289,20 @@ class s_monaco_editor {
      * @param string $name Nom du nouveau fichier
      */
     private function addfile($path, $name) {
-        $name = strtr($name, ["/" => ""]);
-        if ($this->is_allowed_file($path = "." . $path)) {
-            if (file_put_contents("{$path}/{$name}", "") !== false) {
-                echo json_encode(["error" => false, "msg" => "The file {$name} was created"]);
-            } else {
-                echo json_encode(["error" => true, "msg" => "The file {$name} can not be create"]);
-            }
-        } else {
+        $parent = $this->resolve_in_project($path, true);
+        if ($parent === false or !is_dir($parent) or !$this->is_safe_name($name)) {
             echo json_encode(["error" => true, "msg" => "Path forbiden"]);
+            return;
+        }
+        $dest = $this->normalize_path($parent) . "/" . $name;
+        if (file_exists($dest)) {
+            echo json_encode(["error" => true, "msg" => "The file {$name} can not be create"]);
+            return;
+        }
+        if (file_put_contents($dest, "") !== false) {
+            echo json_encode(["error" => false, "msg" => "The file {$name} was created"]);
+        } else {
+            echo json_encode(["error" => true, "msg" => "The file {$name} can not be create"]);
         }
     }
 

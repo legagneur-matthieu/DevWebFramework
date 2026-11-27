@@ -20,6 +20,11 @@ class monaco_editor {
      * /!\ cette classe est à placer précautionneusement dans une partie administration restreinte !
      */
     public function __construct() {
+        $token = session::get_val("monaco_editor_csrf");
+        if (empty($token)) {
+            session::set_val("monaco_editor_csrf", base64_encode(random_bytes(16)));
+            $token = session::get_val("monaco_editor_csrf");
+        }
         if (!self::$_called) {
             session::set_val('monaco_editor', true);
             if (!file_exists($sfile = "./services/s_monaco_editor.service.php")) {
@@ -80,7 +85,7 @@ class monaco_editor {
                 </div>
             </div>
             <div class="col-9">
-                <div id="monaco_editor"></div>
+                <div id="monaco_editor" data-monaco-csrf="<?= htmlspecialchars($token, ENT_QUOTES); ?>"></div>
             </div>
         </div>
         <?php

@@ -5,6 +5,7 @@
  * /!\ Necesite que espeak soit installé sur le serveur !
  * http://espeak.sourceforge.net/
  *
+ * @deprecated Conservée à titre historique. Préférer la classe MSEdgeTTS, plus moderne et performante.
  * @author LEGAGNEUR Matthieu <legagneur.matthieu@gmail.com>
  */
 class espeak {

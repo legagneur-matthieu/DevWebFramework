@@ -89,14 +89,24 @@ class ip_api extends singleton {
             curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
             curl_setopt($ch, CURLOPT_HEADER, true);
             curl_setopt($ch, CURLOPT_CUSTOMREQUEST, $method);
+            curl_setopt($ch, CURLOPT_CONNECTTIMEOUT, 10);
+            curl_setopt($ch, CURLOPT_TIMEOUT, 30);
             if ($method === 'POST') {
                 curl_setopt($ch, CURLOPT_POSTFIELDS, $rdata);
             }
             $response = curl_exec($ch);
+            $errno = curl_errno($ch);
             $header_size = curl_getinfo($ch, CURLINFO_HEADER_SIZE);
+            $httpCode = curl_getinfo($ch, CURLINFO_HTTP_CODE);
+            if (\PHP_VERSION_ID < 80500) {
+                curl_close($ch);
+            }
+            unset($ch);
+            if ($errno !== 0 or $response === false) {
+                return false;
+            }
             $responseHeaders = substr($response, 0, $header_size);
             $response = substr($response, $header_size);
-            $httpCode = curl_getinfo($ch, CURLINFO_HTTP_CODE);
             preg_match('/X-Rl: (\d+)/', $responseHeaders, $rateLimitMatches);
             preg_match('/X-Ttl: (\d+)/', $responseHeaders, $resetTimeMatches);
             $rateLimitMatches = isset($rateLimitMatches[1]) ? intval($rateLimitMatches[1]) : 0;
@@ -104,10 +114,6 @@ class ip_api extends singleton {
             $this->ipapi[$endpoint]->set_rl($rateLimitMatches);
             $this->ipapi[$endpoint]->set_ttl($resetTimeMatches);
             $this->ipapi[$endpoint]->update();
-            if (\PHP_VERSION_ID < 80500) {
-                curl_close($ch);
-            }
-            unset($ch);
             if ($httpCode === 200) {
                 return json_decode($response, true);
             } else {

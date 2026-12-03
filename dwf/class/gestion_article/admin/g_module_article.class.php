@@ -120,7 +120,7 @@ class g_module_article {
         $form->close_fieldset();
         echo $form->render();
         if (isset($_POST["mod_nom"])) {
-            if (module_article::get_count("name='" . bdd::p($_POST["mod_nom"]) . "'") == 0) {
+            if (module_article::get_count("name=:name", [":name" => (string) $_POST["mod_nom"]]) == 0) {
                 $mod_cat = [];
                 foreach ($_POST["mod_cat"] as $value) {
                     $mod_cat[] = (int) $value;

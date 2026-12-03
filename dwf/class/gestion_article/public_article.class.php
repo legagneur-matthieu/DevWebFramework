@@ -19,13 +19,15 @@ class public_article {
      * @param string $name nom du module
      */
     public function module($name = "default") {
-        $where = "name='" . bdd::p($name) . "'";
-        if (module_article::get_count($where) == 0) {
+        $where = "name=:name";
+        $params = [":name" => (string) $name];
+        if (module_article::get_count($where, $params) == 0) {
             module_article::ajout($name, 3, "[2]");
         }
-        $module = module_article::get_table_array($where);
+        $module = module_article::get_table_array($where, $params);
         $module = module_article::get_from_id($module[0]["id"]);
-        $categories = cat_article::get_table_ordored_array("id in " . bdd::p(strtr($module->get_categories(), ["{" => "(", "}" => ")", "[" => "(", "]" => ")"])));
+        $ids = (preg_match_all("/\d+/", (string) $module->get_categories(), $m) ? array_map("intval", $m[0]) : []);
+        $categories = (!empty($ids) ? cat_article::get_table_ordored_array("id in (:ids)", [":ids" => $ids]) : []);
         $mod_cat = (array) json_decode($module->get_categories());
         $cat_article = [];
         foreach ($categories as $id => $row) {

@@ -124,7 +124,7 @@ class g_categorie_article {
         $form->close_fieldset();
         echo $form->render();
         if (isset($_POST["cat_nom"])) {
-            if (cat_article::get_count("nom='" . bdd::p($_POST["cat_nom"]) . "'") == 0) {
+            if (cat_article::get_count("nom=:nom", [":nom" => (string) $_POST["cat_nom"]]) == 0) {
                 cat_article::ajout($_POST["cat_nom"]);
                 js::alert("Votre catégorie a bien été ajouté");
                 js::redir("");

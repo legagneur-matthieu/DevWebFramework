@@ -86,11 +86,11 @@ class service {
     }
 
     /**
-     * Fonction de whitelite à mettre au début du service , si une IP non autorisée tente d'acceder au service, le script s'arrête sans exécuter la suite
+     * Fonction de whitelist à mettre au début du service , si une IP non autorisée tente d'acceder au service, le script s'arrête sans exécuter la suite
      * 
      * @param array $IP_Allow liste des IP à autoriser
      */
-    public static function security_check($IP_Allow = ["localhost", "127.0.0.1", "::1"]) {
+    public static function security_check($IP_Allow = ["localhost", "127.0.0.1", "::1", "::ffff:127.0.0.1"]) {
         if (!in_array($_SERVER["REMOTE_ADDR"], $IP_Allow)) {
             http_response_code(403);
             exit;

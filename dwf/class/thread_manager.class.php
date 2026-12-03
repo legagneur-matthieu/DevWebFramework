@@ -69,7 +69,7 @@ class thread_manager {
             ]
         ]);
         application::$_bdd->query("delete from dwf_thread where created_at<:time", [
-            ":time" => (time() - (84600 * 31))
+            ":time" => (time() - (86400 * 31))
         ]);
         if (!file_exists("./services/thread.service.php")) {
             copy(__DIR__ . "/thread_tpl/thread", "./services/thread.service.php");

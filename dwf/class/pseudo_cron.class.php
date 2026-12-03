@@ -130,7 +130,16 @@ class pseudo_cron extends singleton {
      * @return array Données du pseudo cron
      */
     private function get_callable_data(Closure $callback) {
-        $hkey = application::hash((new ReflectionFunction($callback))->export($callback, true));
+        $ref = new ReflectionFunction($callback);
+        $file = $ref->getFileName();
+        $start = $ref->getStartLine();
+        $end = $ref->getEndLine();
+        if (!empty($file) and $start !== false and $end !== false) {
+            $identity = $file . ":" . $start . ":" . $end;
+        } else {
+            $identity = (string) $ref;
+        }
+        $hkey = application::hash($identity);
         return ["hkey" => $hkey, "mt" => $this->get_mt_from_hkey($hkey)];
     }
 
@@ -200,7 +209,7 @@ class pseudo_cron extends singleton {
                         break;
                     case "sql":
                     default:
-                        $hkeys[] = "'" . bdd::p($pcron["hkey"]) . "'";
+                        $hkeys[] = $pcron["hkey"];
                         break;
                 }
             }

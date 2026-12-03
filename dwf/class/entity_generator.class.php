@@ -273,7 +273,7 @@ class entity_generator {
 
         //génére la fonction statique ( static ) get_table_ordored_array
         $class .= "/** Retourne le contenu de la table sous forme d'un tableau a 2 dimensions dont la clé est l'identifiant de l'entité " . PHP_EOL
-                . '* ATTENTION, PENSEZ A UTILISER bdd::p(); */' . PHP_EOL
+                . '* ATTENTION, UTILISEZ DES REQUETES PREPAREES : where avec marqueurs (":param") et valeurs dans $params, jamais de valeur concaténée dans $where. */' . PHP_EOL
                 . 'public static function get_table_ordored_array($where = "", $params = []) {' . PHP_EOL
                 . '    $data = [];' . PHP_EOL
                 . '    foreach (' . self::$_table . '::get_table_array($where, $params) as $value) {' . PHP_EOL
@@ -285,7 +285,7 @@ class entity_generator {
 
         //génére la fonction statique ( static ) get_count()
         $class .= "/** Retourne le nombre d'entrées " . PHP_EOL
-                . '* ATTENTION PENSEZ A UTILISER bdd::p(); */' . PHP_EOL
+                . '* ATTENTION, UTILISEZ DES REQUETES PREPAREES : where avec marqueurs (":param") et valeurs dans $params, jamais de valeur concaténée dans $where. */' . PHP_EOL
                 . 'public static function get_count($where = "", $params = [] ) {' . PHP_EOL
                 . '    $data = application::$_bdd->fetch("select count(*) as count from ' . self::$_table . '".(!empty($where)?" where " . $where:"").";", $params);' . PHP_EOL
                 . '    return $data[0]["count"];' . PHP_EOL
@@ -305,7 +305,7 @@ class entity_generator {
 
         //génére la fonction statique ( static ) get_json_object
         $class .= "/** Retourne le contenu de la table sous forme d'un objet json (utile pour les services) " . PHP_EOL
-                . '* ATTENTION, PENSEZ A UTILISER bdd::p(); ' . PHP_EOL
+                . '* ATTENTION, UTILISEZ DES REQUETES PREPAREES : where avec marqueurs (":param") et valeurs dans $params, jamais de valeur concaténée dans $where. ' . PHP_EOL
                 . '* @return string Objet json */' . PHP_EOL
                 . 'public static function get_json_object($where = "", $params = []) {' . PHP_EOL
                 . '    return json_encode(' . self::$_table . '::get_table_ordored_array($where, $params));' . PHP_EOL

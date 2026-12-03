@@ -19,7 +19,7 @@ class robotstxt {
         }
         if (!file_exists($robots = $_SERVER["DOCUMENT_ROOT"] . "/robots.txt")) {
             file_put_contents($robots, $content);
-        } elseif ((time() - filemtime($robots)) > 84600) {
+        } elseif ((time() - filemtime($robots)) > 86400) {
             file_put_contents($robots, $content);
         }
     }

@@ -154,7 +154,7 @@ class ip_api extends singleton {
      * - le navigateur client envoie la requete et renvoi le resultat !
      * - limité a 45 requetes par minutes et par utilisateur
      * @param string $ip IP à géolocaliser
-     * @param function $callback fonction de callback
+     * @param function $callback Callback PHP (non injecté dans le JavaScript)
      * function($ip_data){}
      * @return array|false Tableau des informations sur l'IP ou false en cas de non réponse
      */
@@ -163,7 +163,7 @@ class ip_api extends singleton {
         ?>
         <script nonce="<?= csp::get_nonce() ?>">
             $(document).ready(function () {
-                ipapi.json("<?= $ip ?>");
+                ipapi.json(<?= js::secure_var($ip) ?>);
             });
         </script>
         <?php
@@ -190,7 +190,7 @@ class ip_api extends singleton {
         ?>
         <script nonce="<?= csp::get_nonce() ?>">
             $(document).ready(function () {
-                ipapi.batch(<?= json_encode($ips) ?>);
+                ipapi.batch(<?= js::secure_var($ips) ?>);
             });
         </script>
         <?php

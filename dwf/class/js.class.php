@@ -41,7 +41,7 @@ class js {
         ?>
         <script type="text/javascript" nonce="<?= csp::get_nonce() ?>">
             $(document).ready(function () {
-                alertify.alert("<?= $title; ?>", "<?= $msg; ?>");
+                alertify.alert(<?= self::secure_var($title); ?>, <?= self::secure_var($msg); ?>);
             });
         </script>
         <?php
@@ -58,8 +58,8 @@ class js {
         ?>
         <script type="text/javascript" nonce="<?= csp::get_nonce() ?>">
             $(document).ready(function () {
-                alertify.alert("<?= $title; ?>", "<?= $msg; ?>", function () {
-                    window.location = '<?= strtr($url . "___", ["&amp;___" => "", "___" => "", "&amp;" => "&"]); ?>';
+                alertify.alert(<?= self::secure_var($title); ?>, <?= self::secure_var($msg); ?>, function () {
+                    window.location = <?= self::secure_var(strtr($url . "___", ["&amp;___" => "", "___" => "", "&amp;" => "&"])); ?>;
                 });
             });
         </script>
@@ -75,7 +75,7 @@ class js {
         ?>
         <script type="text/javascript" nonce="<?= csp::get_nonce() ?>">
             $(document).ready(function () {
-                alertify.message("<?= $msg; ?>");
+                alertify.message(<?= self::secure_var($msg); ?>);
             });
         </script>
         <?php
@@ -90,7 +90,7 @@ class js {
         ?>
         <script type="text/javascript" nonce="<?= csp::get_nonce() ?>">
             $(document).ready(function () {
-                alertify.success("<?= $msg; ?>");
+                alertify.success(<?= self::secure_var($msg); ?>);
             });
         </script>
         <?php
@@ -105,7 +105,7 @@ class js {
         ?>
         <script type="text/javascript" nonce="<?= csp::get_nonce() ?>">
             $(document).ready(function () {
-                alertify.warning("<?= $msg; ?>");
+                alertify.warning(<?= self::secure_var($msg); ?>);
             });
         </script>
         <?php
@@ -120,7 +120,7 @@ class js {
         ?>
         <script type="text/javascript" nonce="<?= csp::get_nonce() ?>">
             $(document).ready(function () {
-                alertify.error("<?= $msg; ?>");
+                alertify.error(<?= self::secure_var($msg); ?>);
             });
         </script>
         <?php
@@ -154,9 +154,9 @@ class js {
         ?>
         <script type="text/javascript" nonce="<?= csp::get_nonce() ?>">
             $(document).ready(function () {
-                $minuterie_heur = <?= $heur; ?>;
-                $minuterie_min = <?= $minute; ?>;
-                $minuterie_sec = <?= $second; ?>;
+                $minuterie_heur = <?= self::secure_var($heur); ?>;
+                $minuterie_min = <?= self::secure_var($minute); ?>;
+                $minuterie_sec = <?= self::secure_var($second); ?>;
                 setInterval(function () {
                     if ($minuterie_sec == 0) {
                         $minuterie_sec = 59;
@@ -172,9 +172,9 @@ class js {
                         $minuterie_sec--;
                     }
                     if ($minuterie_sec == 0 && $minuterie_min == 0 && $minuterie_heur == 0) {
-                        window.location = "<?= $url; ?>";
+                        window.location = <?= self::secure_var($url); ?>;
                     }
-                    document.getElementById('<?= $p_id; ?>').innerHTML = $minuterie_heur + ':' + $minuterie_min + ':' + $minuterie_sec;
+                    document.getElementById(<?= self::secure_var($p_id); ?>).innerHTML = $minuterie_heur + ':' + $minuterie_min + ':' + $minuterie_sec;
                 }, 1000);
             });
         </script>
@@ -185,7 +185,7 @@ class js {
      * Applique un éditeur CKEditor (WYSIWYG) à un textarea
      * @deprecated since version 21.24.10 Remplacé par TinyMCE
      * @param array $id Id du textarea
-     * @param array $params Surcharge les paramètres à appliquer au CKEditor ( laissez par défaut ou voir la doc)
+     * @param array $params Surcharge les paramètres à appliquer au CKEditor (code JavaScript voulu par le développeur, laissé brut ; laissez par défaut ou voir la doc)
      * @return \ckeditor Cette classe permet d'appliquer l'éditeur CKEditor (WYSIWYG) à un textarea 
      */
     public static function ckeditor($id, $params = []) {
@@ -230,7 +230,7 @@ class js {
      * 
      * @param array $data Liste des phrases à afficher
      * @param string $id Id CSS du vTicker
-     * @param array $params Surcharge les paramètres à appliquer au vTicker ( laissez par défaut ou voir la documentation )
+     * @param array $params Surcharge les paramètres à appliquer au vTicker (code JavaScript voulu par le développeur, laissé brut ; laissez par défaut ou voir la documentation)
      * @return \vticker Créé un vTicker (suite de phrases qui défilent)
      */
     public static function vTicker($data, $id = "vticker", $params = []) {
@@ -241,7 +241,7 @@ class js {
      * Transforme un tableau HTML en Datatable
      * 
      * @param string $id Id CSS du datatable
-     * @param string $params Surcharge les paramètres à appliquer au datatable ( laissez par défaut ou voir la documentation )
+     * @param string $params Surcharge les paramètres à appliquer au datatable (code JavaScript voulu par le développeur, laissé brut ; laissez par défaut ou voir la documentation)
      * @return \datatable Applique les fonctionnalitées de la librairie datatable à un tableau HTML
      */
     public static function datatable($id = "datatable", $params = []) {
@@ -345,7 +345,7 @@ class js {
         echo tags::tag("div", ["id" => $name, "title" => $title], $html);
         ?>
         <script type="text/javascript" nonce="<?= csp::get_nonce() ?>">
-            $("#<?= $name; ?>").dialog({autoOpen: true});
+            $(<?= self::secure_var("#" . $name); ?>).dialog({autoOpen: true});
         </script>
         <?php
     }
@@ -360,7 +360,7 @@ class js {
         ?>
         <script type="text/javascript" nonce="<?= csp::get_nonce() ?>">
             $(document).ready(function () {
-                $("#<?= $id; ?>").accordion(
+                $(<?= self::secure_var("#" . $id); ?>).accordion(
         <?php
         if ($collapsible or $heightStyle) {
             echo '{';
@@ -386,7 +386,7 @@ class js {
         ?>
         <script type="text/javascript" nonce="<?= csp::get_nonce() ?>">
             $(document).ready(function () {
-                $("#<?= $id; ?>").menu();
+                $(<?= self::secure_var("#" . $id); ?>).menu();
             });
         </script>
         <?php
@@ -438,7 +438,7 @@ class js {
         ?>
         <script nonce="<?= csp::get_nonce() ?>">
             $(document).ready(function () {
-                carousel = bootstrap.Carousel.getOrCreateInstance(document.querySelector("#<?= $id; ?>"));
+                carousel = bootstrap.Carousel.getOrCreateInstance(document.querySelector(<?= self::secure_var("#" . $id); ?>));
                 carousel.cycle();
                 $(".carousel-pause").click(function () {
                     if ($(this).attr("data-state") == "cycle") {
@@ -451,7 +451,7 @@ class js {
                         $(this).attr("data-state", "cycle");
                     }
                 });
-                $("#<?= $id ?>").mouseleave(function () {
+                $(<?= self::secure_var("#" . $id); ?>).mouseleave(function () {
                     carousel.cycle();
                 });
             });
@@ -460,11 +460,21 @@ class js {
     }
 
     /**
+     * Encode une valeur PHP en littéral JavaScript sûr, à insérer dans une balise script.
+     * Destiné aux données (texte, nombre, tableau, URL, identifiant), pas au code JavaScript écrit par le développeur.
+     * @param mixed $v Valeur à encoder
+     * @return string Littéral JavaScript (JSON, guillemets inclus pour une chaîne)
+     */
+    public static function secure_var($v) {
+        return json_encode($v, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_INVALID_UTF8_SUBSTITUTE | JSON_THROW_ON_ERROR);
+    }
+
+    /**
      * Retourne une chaîne JavaScript littérale (guillemets inclus) sûre à insérer dans une balise script
      * @param string $str Chaîne à convertir
      * @return string Chaîne JavaScript encodée en JSON
      */
     private static function js_string($str) {
-        return json_encode((string) $str, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE);
+        return self::secure_var((string) $str);
     }
 }

@@ -64,7 +64,7 @@ class monaco_highlighter {
         <div id="monaco_highlighter_<?= self::$_id; ?>"></div>
         <script nonce="<?= csp::get_nonce() ?>">
             require(['vs/editor/editor.main'], function () {
-                create_editor("<?= strtr(htmlspecialchars_decode($code), ['"' => '\"']) ?>", "<?= $language ?>", "monaco_highlighter_<?= self::$_id; ?>");
+                create_editor(<?= js::secure_var(htmlspecialchars_decode($code)) ?>, <?= js::secure_var($language) ?>, <?= js::secure_var("monaco_highlighter_" . self::$_id) ?>);
             });
         </script>
         <?php

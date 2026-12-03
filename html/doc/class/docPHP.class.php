@@ -383,9 +383,9 @@ class docPHP {
     private function bdd() {
         ?>
         <p class="alert alert-danger">
-            Avant la version 21.24.04, une fonction dans BDD (bdd::p()) permettait de sécuriser les variables contre des injections SQL . <br>
-            Une évaluation de cette protection a révélé certaines faiblesses. <br>
-            Depuis la version 21.24.04 les requêtes sont protégées par le système de préparation et exécution, plus robuste.
+            Avant la version 21.24.04, bdd::p() et protect_var() tentaient de sécuriser les variables contre les injections SQL.<br>
+            Cette protection est insuffisante (addslashes) et ces méthodes sont dépréciées : ne plus les utiliser.<br>
+            Depuis la version 21.24.04, les requêtes passent par bdd::query() et bdd::fetch() avec des paramètres liés.
         </p>
         <p>
             L'objet bdd est l'objet qui permet de gérer la connexion à la base de données et sécuriser les requêtes SQL. <br />
@@ -480,7 +480,7 @@ class docPHP {
                 . '            //on lance la connexion de la base de données dans application::$_bdd\n'
                 . '            application::$_bdd = new bdd();\n\n'
                 . '            //on utilise l\'entité\n'
-                . '            $user = user::get_table_ordored_array("id=\'".application::$_bdd->protect_var($_REQUEST["id"])."\'");\n\n'
+                . '            $user = user::get_table_ordored_array("id=:id", [":id" => (int) $_REQUEST["id"]]);\n\n'
                 . '            //on enlève le mot de passe des données à retourner\n'
                 . '            unset($user[$_REQUEST["id"]]["psw"]);\n\n'
                 . '            //on affiche le résultat en JSON\n'

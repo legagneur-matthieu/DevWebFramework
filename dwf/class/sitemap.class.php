@@ -145,9 +145,11 @@ class sitemap extends singleton {
             $sitemapContent = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n";
             $sitemapContent .= "<urlset xmlns=\"http://www.sitemaps.org/schemas/sitemap/0.9\">\n";
             foreach ($this->_urls as $url) {
-                $sitemapContent .= "\t<url>\n\t\t<loc>{$url["loc"]}</loc>\n";
+                $loc = htmlspecialchars($url["loc"], ENT_XML1 | ENT_QUOTES, "UTF-8");
+                $sitemapContent .= "\t<url>\n\t\t<loc>{$loc}</loc>\n";
                 if (!empty($url["title"])) {
-                    $sitemapContent .= "\t\t<title>{$url["title"]}</title>\n";
+                    $title = htmlspecialchars($url["title"], ENT_XML1 | ENT_QUOTES, "UTF-8");
+                    $sitemapContent .= "\t\t<title>{$title}</title>\n";
                 }
                 $sitemapContent .= "\t</url>\n";
             }

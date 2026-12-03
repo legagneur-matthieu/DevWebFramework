@@ -29,10 +29,11 @@ class ban_ip {
             ["ban", "int", false],
         ];
         new entity_generator($data, "banip", false, true);
-        application::$_bdd->query("delete from banip where mt<'" . bdd::p(microtime(true) - $ban_time) . "';");
-        $where = "ip='" . bdd::p($remote) . "'";
-        if (banip::get_count($where) > 0) {
-            $ip = banip::get_table_array($where);
+        application::$_bdd->query("delete from banip where mt<:mt;", [":mt" => (string) (microtime(true) - $ban_time)]);
+        $where = "ip=:ip";
+        $params = [":ip" => (string) $remote];
+        if (banip::get_count($where, $params) > 0) {
+            $ip = banip::get_table_array($where, $params);
             $ip = banip::get_from_id($ip[0]["id"]);
             if ($ip->get_mt() + $ban_time < microtime(true)) {
                 $ip->set_mt(microtime(true));

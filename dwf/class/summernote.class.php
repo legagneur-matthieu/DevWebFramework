@@ -71,7 +71,7 @@ class summernote {
                     return Array.from(fonts);
                 }
                 const allFonts = getAllFontFaces();
-                $('#<?= $this->_id ?>').summernote({
+                $(<?= js::secure_var("#" . $this->_id); ?>).summernote({
                     lang: "fr-FR",
                     minHeight: 300,
                     fontNames: allFonts,
@@ -89,9 +89,9 @@ class summernote {
                         ['view', ['fullscreen', 'codeview', 'help']]
                     ]
                 });
-                $("#<?= $this->_id; ?>").parents("form").css("width", "100%");
-                $("#<?= $this->_id; ?>").parents("form").on("submit", function () {
-                    var $editor = $('#<?= $this->_id ?>');
+                $(<?= js::secure_var("#" . $this->_id); ?>).parents("form").css("width", "100%");
+                $(<?= js::secure_var("#" . $this->_id); ?>).parents("form").on("submit", function () {
+                    var $editor = $(<?= js::secure_var("#" . $this->_id); ?>);
                     var code = $editor.summernote('code');
                     var fixed = code
                             .replace(/font-family\s*:\s*"([^"]+)"/gi, "font-family: '$1'")

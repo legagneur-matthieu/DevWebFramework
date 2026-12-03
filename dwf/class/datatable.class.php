@@ -24,7 +24,7 @@ class datatable {
      * Applique les fonctionnalités de la librairie datatable à un tableau HTML
      * 
      * @param string $id id du tableau HTML
-     * @param array $params surcharge les paramètres à appliquer au datatable ( laissez par défaut ou voir la documentation )
+     * @param array $params surcharge les paramètres à appliquer au datatable (code JavaScript voulu par le développeur, laissé brut ; laissez par défaut ou voir la documentation)
      */
     public function __construct($id = "datatable", $params = []) {
         if (!self::$_called) {
@@ -36,8 +36,8 @@ class datatable {
         ?>
         <script nonce="<?= csp::get_nonce() ?>">
             $(document).ready(function () {
-            $("#<?= $id; ?>").addClass("display");
-                    $('#<?= $id; ?>').DataTable(<?php
+            $(<?= js::secure_var("#" . $id); ?>).addClass("display");
+                    $(<?= js::secure_var("#" . $id); ?>).DataTable(<?php
         if (count($params) or count($this->_params)) {
             ?>
                 {<?php

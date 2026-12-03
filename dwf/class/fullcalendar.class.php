@@ -76,7 +76,7 @@ class fullcalendar {
         <script type="text/javascript" nonce="<?= csp::get_nonce() ?>">
             $(document).ready(function () {
                 fc = new FullCalendar.Calendar(
-                        document.getElementById("<?= $this->_id ?>"), {
+                        document.getElementById(<?= js::secure_var($this->_id); ?>), {
                     initialView: 'dayGridMonth',
                     headerToolbar: {
                         left: 'prev,next today',

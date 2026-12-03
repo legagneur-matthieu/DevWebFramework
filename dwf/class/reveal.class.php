@@ -41,8 +41,8 @@ class reveal {
             <script type="text/javascript" nonce="<?= csp::get_nonce() ?>">
                 $(document).ready(function () {
                     $(".reveal")
-                            .css("width", '<?= $width ?>')
-                            .css("height", '<?= $height ?>')
+                            .css("width", <?= js::secure_var($width); ?>)
+                            .css("height", <?= js::secure_var($height); ?>)
                             .css("margin", '0 auto')
                             .css("z-index", '0');
                     Reveal.initialize({

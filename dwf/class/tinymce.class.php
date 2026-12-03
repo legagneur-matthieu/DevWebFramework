@@ -37,7 +37,7 @@ class tinymce {
         <script type="text/javascript" nonce="<?= csp::get_nonce() ?>">
             $(document).ready(function () {
                 tinymce.init({
-                    selector: "#<?= $this->_id ?>",
+                    selector: <?= js::secure_var("#" . $this->_id); ?>,
                     language: "fr_FR",
                     plugins: 'preview importcss searchreplace autolink autosave save directionality code visualblocks visualchars fullscreen image link media codesample table charmap pagebreak nonbreaking anchor insertdatetime advlist lists wordcount help charmap quickbars emoticons',
                     menubar: 'file edit view insert format tools table help',
@@ -59,7 +59,7 @@ class tinymce {
                         });
                     }
                 });
-                $("#<?= $this->_id; ?>").parents("form").css("width", "100%");
+                $(<?= js::secure_var("#" . $this->_id); ?>).parents("form").css("width", "100%");
             });
         </script>
         <?php

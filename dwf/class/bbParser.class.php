@@ -23,7 +23,7 @@ class bbParser {
         ?>
         <script type="text/javascript" nonce="<?= csp::get_nonce() ?>">
             $(document).ready(function () {
-                $("#<?= $name; ?>").bbcode();
+                $(<?= js::secure_var("#" . $name); ?>).bbcode();
             });
         </script>
         <?php

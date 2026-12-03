@@ -26,7 +26,7 @@ class shuffle_letters {
         ?>
         <script type="text/javascript" nonce="<?= csp::get_nonce() ?>">
             $(document).ready(function () {
-                $("#<?= $id; ?>").shuffleLetters();
+                $(<?= js::secure_var("#" . $id); ?>).shuffleLetters();
             });
         </script>
         <?php

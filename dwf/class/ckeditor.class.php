@@ -24,7 +24,7 @@ class ckeditor {
      * Cette classe permet d'appliquer l'éditeur CKEditor (WYSIWYG) à un textarea 
      * 
      * @param array $id Id du textarea
-     * @param array $params Surcharge les paramètres à appliquer au CKEditor ( laissez par défaut ou voir la documentation )
+     * @param array $params Surcharge les paramètres à appliquer au CKEditor (code JavaScript voulu par le développeur, laissé brut ; laissez par défaut ou voir la documentation)
      */
     public function __construct($id, $params = []) {
         if (!self::$_called) {
@@ -35,7 +35,7 @@ class ckeditor {
         ?>
         <script type="text/javascript" nonce="<?= csp::get_nonce() ?>">
             $(document).ready(function () {
-            CKEDITOR.replace('<?= $id; ?>'<?php
+            CKEDITOR.replace(<?= js::secure_var($id); ?><?php
         if (count($params) or count($this->_params)) {
             ?>
                 , {<?php
@@ -51,7 +51,7 @@ class ckeditor {
         }
         ?>
             );
-            $("#<?= $id; ?>").parents("form").css("width", "100%");
+            $(<?= js::secure_var("#" . $id); ?>).parents("form").css("width", "100%");
             setTimeout(function(){
             $(".cke_notification_warning").hide();
             }, 1000);

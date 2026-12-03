@@ -25,7 +25,7 @@ class freetile {
         ?>
         <script type="text/javascript" nonce="<?= csp::get_nonce() ?>">
             $(document).ready(function () {
-                $("#<?= $id; ?>").freetile();
+                $(<?= js::secure_var("#" . $id); ?>).freetile();
             });
         </script>
         <?php

@@ -32,7 +32,7 @@ class jsqr {
         ?>
         <script type="text/javascript" nonce="<?= csp::get_nonce() ?>">
             $(document).ready(function () {
-        <?= ($dedug ? "qr_reader(\"$id\",true)" : "qr_reader(\"$id\")") ?>
+        qr_reader(<?= js::secure_var($id); ?><?= ($dedug ? ", true" : ""); ?>)
             });
         </script>
         <?php

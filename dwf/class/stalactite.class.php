@@ -26,7 +26,7 @@ class stalactite {
         ?>
         <script type="text/javascript" nonce="<?= csp::get_nonce() ?>">
             $(document).ready(function () {
-                $("#<?= $id; ?>").stalactite({
+                $(<?= js::secure_var("#" . $id); ?>).stalactite({
                     duration: 25
                 });
             });

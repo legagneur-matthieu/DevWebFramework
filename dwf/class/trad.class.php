@@ -115,7 +115,7 @@ class trad extends singleton {
                             ?>
                             <script type="text/javascript" nonce="<?= csp::get_nonce() ?>">
                                 $(document).ready(function () {
-                                    i = <?= $i; ?>;
+                                    i = <?= js::secure_var((int) $i); ?>;
                                     $("#addkey").click(function (e) {
                                         e.preventDefault();
                                         $("#datatable>tbody").append('<tr><td><input type="text" name="trad[' + i + '][key]" /></td><td><input type="text" name="trad[' + i + '][value]" /></td></tr>');

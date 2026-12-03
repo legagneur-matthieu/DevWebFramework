@@ -33,7 +33,7 @@ class audio {
         ?>
         <script type="text/javascript" nonce="<?= csp::get_nonce() ?>">
             $(document).ready(function () {
-                audio("<?= $id; ?>");
+                audio(<?= js::secure_var($id); ?>);
             });
         </script>
         <?php

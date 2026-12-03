@@ -28,7 +28,7 @@ class video {
         ?>
         <script type="text/javascript" nonce="<?= csp::get_nonce() ?>">
             $(document).ready(function () {
-                videojs('<?= $id; ?>', {}, function () {});
+                videojs(<?= js::secure_var($id); ?>, {}, function () {});
             });
         </script>
         <?php

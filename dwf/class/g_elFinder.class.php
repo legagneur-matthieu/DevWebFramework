@@ -28,7 +28,7 @@ class g_elFinder {
             $(document).ready(function () {
                 $('#elfinder').elfinder({
                     lang: 'fr',
-                    url: '<?= $conector_url; ?>'
+                    url: <?= js::secure_var($conector_url); ?>
                 }).elfinder('instance');
             })
         </script>

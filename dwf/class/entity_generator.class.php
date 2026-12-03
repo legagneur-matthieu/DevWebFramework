@@ -1,39 +1,58 @@
 <?php
 
 /**
- * Cette classe génère les entités destinées à faire l'interface entre la base de données et le code <br />
- * 
+ * Génère les entités (interface entre la base de données et le code).
  * @author LEGAGNEUR Matthieu <legagneur.matthieu@gmail.com>
  */
 class entity_generator {
 
     /**
-     * Tableau de données à deux dimensions (cf __construct())
-     * 
-     * @var array Tableau de données à deux dimensions (cf __construct())
+     * Types scalaires acceptés (tout autre type est une relation vers une entité existante)
+     * @var array
+     */
+    const SCALAR_TYPES = ["int", "integer", "bool", "boolean", "string", "mail", "psw", "password", "array"];
+
+    /**
+     * Mots réservés SQL (MySQL et SQLite) refusés comme nom de table
+     * @var array
+     */
+    const RESERVED_SQL = ["add", "all", "alter", "analyze", "and", "as", "asc", "attach", "autoincrement", "begin", "between", "by", "case", "cast", "check", "collate", "column", "commit", "constraint", "create", "cross", "current_date", "current_time", "current_timestamp", "database", "default", "delete", "desc", "describe", "detach", "distinct", "drop", "else", "end", "escape", "except", "exists", "explain", "foreign", "from", "full", "glob", "grant", "group", "having", "if", "in", "index", "inner", "insert", "intersect", "into", "is", "join", "key", "kill", "left", "like", "limit", "load", "lock", "match", "natural", "not", "null", "offset", "on", "or", "order", "outer", "pragma", "primary", "references", "regexp", "release", "rename", "replace", "revoke", "right", "rlike", "rollback", "schema", "select", "set", "show", "table", "then", "to", "transaction", "trigger", "truncate", "union", "unique", "unlock", "update", "use", "using", "vacuum", "values", "view", "when", "where", "with"];
+
+    /**
+     * Mots réservés PHP refusés comme nom de table (nom de classe)
+     * @var array
+     */
+    const RESERVED_PHP = ["abstract", "and", "array", "as", "bool", "break", "callable", "case", "catch", "class", "clone", "const", "continue", "declare", "default", "die", "do", "echo", "else", "elseif", "empty", "enddeclare", "endfor", "endforeach", "endif", "endswitch", "endwhile", "enum", "eval", "exit", "extends", "false", "final", "finally", "float", "fn", "for", "foreach", "function", "global", "goto", "if", "implements", "include", "include_once", "instanceof", "insteadof", "int", "interface", "isset", "iterable", "list", "match", "mixed", "namespace", "never", "new", "null", "object", "or", "parent", "print", "private", "protected", "public", "readonly", "require", "require_once", "return", "self", "static", "string", "switch", "throw", "trait", "true", "try", "unset", "use", "var", "void", "while", "xor", "yield"];
+
+    /**
+     * Noms de colonnes en conflit avec le code généré
+     * @var array
+     */
+    const RESERVED_COLUMNS = ["this", "this_was_modified", "this_was_delete", "entity_memento"];
+
+    /**
+     * Colonnes de la table (validées)
+     * @var array
      */
     private static $_data;
 
     /**
-     * Nom de la table correspondant aux entités (cf __construct())
-     * 
-     * @var string Nom de la table correspondant aux entités (cf __construct())
+     * Nom de la table et de la classe (validé)
+     * @var string
      */
     private static $_table;
 
     /**
-     * Cette classe génère les entités destinées à faire l'interface entre la base de données et le code <br />
-     * 
-     * @param array $data tableau de données à deux dimensions, correspondant aux tuples de la table correspondante , forme du tableau : <br />
-     * array(array(nom_du_tuple, type_du_tuple, cle_primaire),...); <br />
-     * le champ clé primaire n'est qu'un boolean à true ou false , s'il est a true, ce tuple n'aura pas de "set_" (appelé aussi seteur)
-     * @param string $table nom de la table correspondant aux entités, ce nom sera également le "type" des entités générées
-     * @param boolean $overwrite le générateur doit-il écraser les entités générées déjà existantes ? (true/false)
-     * @param boolean $create_table le générateur doit-il créer la table de l'entité dans la base de données ? (true/false)
+     * Génère une entité à partir de la structure de sa table.
+     * @param array $data Colonnes : [[nom, type, clé primaire], ...]
+     * @param string $table Nom de la table (et de la classe)
+     * @param boolean $overwrite Écraser l'entité existante
+     * @param boolean $create_table Créer la table en base
+     * @throws InvalidArgumentException Si un nom ou un type est invalide (rien n'est écrit)
      */
     public function __construct($data, $table, $overwrite = false, $create_table = true) {
-        self::$_data = $data;
-        self::$_table = $table;
+        self::$_table = self::check_table($table);
+        self::$_data = self::check_data($data, self::$_table, []);
         self::create_class_file(self::get_class(), $overwrite);
         if ($create_table) {
             application::$_bdd->query(self::create_sql_table());
@@ -41,18 +60,20 @@ class entity_generator {
     }
 
     /**
-     * Cette classe génère les entités destinées à faire l'interface entre la base de données et le code <br />
-     * 
-     * @param array $datas tableau de données à deux dimensions, correspondant aux tuples de la table correspondante , forme du tableau : <br />
-     * array(array(nom_du_tuple, type_du_tuple, cle_primaire),...); <br />
-     * le champ clé primaire n'est qu'un boolean à true ou false , s'il est à true, ce tuple n'aura pas de "set_" (appelé aussi seteur)
-     * @param string $table nom de la table correspondant aux entités, ce nom sera également le "type" des entités générées
-     * @param boolean $overwrite le générateur doit-il écraser les entités générées déjà existantes ? (true/false)
-     * @param boolean $create_table le générateur doit-il créer la table de l'entité dans la base de données ? (true/false)
+     * Génère plusieurs entités.
+     * @param array $datas Colonnes par table : [table => [[nom, type, clé primaire], ...], ...]
+     * @param boolean $overwrite Écraser les entités existantes
+     * @param boolean $create_table Créer les tables en base
+     * @throws InvalidArgumentException Si un nom ou un type est invalide (rien n'est écrit)
      */
     public static function generate($datas, $overwrite = false, $create_table = true) {
-        $sql = '';
+        $checked = [];
+        $known = array_map("strval", array_keys($datas));
         foreach ($datas as $table => $data) {
+            $table = self::check_table((string) $table);
+            $checked[$table] = self::check_data($data, $table, $known);
+        }
+        foreach ($checked as $table => $data) {
             self::$_data = $data;
             self::$_table = $table;
             self::create_class_file(self::get_class(), $overwrite);
@@ -63,9 +84,87 @@ class entity_generator {
     }
 
     /**
-     * Génère le contenu de la classe entité
-     * 
-     * @return string la class générée
+     * Valide un nom de table (identifiant SQL et nom de classe PHP).
+     * @param string $table Nom de la table
+     * @return string Nom validé
+     * @throws InvalidArgumentException Si le nom est invalide
+     */
+    private static function check_table($table) {
+        if (!is_string($table) or strlen($table) > 64 or !preg_match('/^[A-Za-z_][A-Za-z0-9_]*$/', $table)) {
+            throw new InvalidArgumentException("entity_generator : nom de table invalide");
+        }
+        $lower = strtolower($table);
+        if (in_array($lower, self::RESERVED_SQL, true) or in_array($lower, self::RESERVED_PHP, true)) {
+            throw new InvalidArgumentException("entity_generator : nom de table réservé : " . $table);
+        }
+        return $table;
+    }
+
+    /**
+     * Valide les colonnes : noms, types et clés primaires.
+     * @param array $data Colonnes : [[nom, type, clé primaire], ...]
+     * @param string $table Nom de la table (validé)
+     * @param array $known Tables générées dans le même lot
+     * @return array Colonnes normalisées
+     * @throws InvalidArgumentException Si un nom ou un type est invalide
+     */
+    private static function check_data($data, $table, $known) {
+        if (!is_array($data) or count($data) === 0) {
+            throw new InvalidArgumentException("entity_generator : structure vide ou invalide pour " . $table);
+        }
+        $out = [];
+        $names = [];
+        foreach ($data as $tuple) {
+            if (!is_array($tuple) or !isset($tuple[0]) or !isset($tuple[1]) or !is_string($tuple[0]) or !is_string($tuple[1])) {
+                throw new InvalidArgumentException("entity_generator : colonne invalide pour " . $table);
+            }
+            $name = $tuple[0];
+            $type = $tuple[1];
+            if (strlen($name) > 64 or !preg_match('/^[A-Za-z_][A-Za-z0-9_]*$/', $name) or in_array(strtolower($name), self::RESERVED_COLUMNS, true)) {
+                throw new InvalidArgumentException("entity_generator : nom de colonne invalide : " . substr($name, 0, 64));
+            }
+            if (isset($names[strtolower($name)])) {
+                throw new InvalidArgumentException("entity_generator : colonne en double : " . $name);
+            }
+            $names[strtolower($name)] = true;
+            if (!in_array($type, self::SCALAR_TYPES, true)) {
+                if (!self::is_relation_type($type, $table, $known)) {
+                    throw new InvalidArgumentException("entity_generator : type inconnu pour la colonne " . $name . " : " . substr($type, 0, 64));
+                }
+            } elseif (strtolower($name) === "hash" and in_array($type, ["psw", "password"], true)) {
+                throw new InvalidArgumentException("entity_generator : une colonne mot de passe ne peut pas s'appeler hash");
+            }
+            $out[] = [$name, $type, !empty($tuple[2])];
+        }
+        return $out;
+    }
+
+    /**
+     * Indique si un type désigne une entité existante, la table elle-même ou une table du même lot.
+     * @param string $type Type de la colonne
+     * @param string $table Nom de la table (validé)
+     * @param array $known Tables générées dans le même lot
+     * @return bool
+     */
+    private static function is_relation_type($type, $table, $known) {
+        if (strlen($type) > 64 or !preg_match('/^[A-Za-z_][A-Za-z0-9_]*$/', $type) or in_array(strtolower($type), self::RESERVED_PHP, true)) {
+            return false;
+        }
+        return ($type === $table or in_array($type, $known, true) or is_file("class/entity/" . $type . ".class.php") or (class_exists($type) and method_exists($type, "get_from_id")));
+    }
+
+    /**
+     * Retourne l'expression PHP qui délimite un identifiant selon le moteur (bdd::ident).
+     * @param string $name Identifiant validé
+     * @return string Expression PHP
+     */
+    private static function q($name) {
+        return "bdd::ident('" . $name . "')";
+    }
+
+    /**
+     * Génère le code PHP de la classe entité.
+     * @return string Code de la classe
      */
     private static function get_class() {
         //génére la classe
@@ -169,29 +268,16 @@ class entity_generator {
                 . ' public static function ajout(';
         $class .= strtr($p, ['1__,' => '']) . ') { ' . PHP_EOL;
         $class .= $tuple_ajout;
-        $class .= 'return self::get_from_id(application::$_bdd->query("INSERT INTO ' . self::$_table . '(';
-        $i = 0;
-        while (isset(self::$_data[$i][0])) {
-            if (!self::$_data[$i][2]) {
-                $class .= self::$_data[$i][0];
-                if (isset(self::$_data[$i + 1][0])) {
-                    $class .= ', ';
-                }
+        $cols = [];
+        $marks = [];
+        foreach (self::$_data as $tuple) {
+            if (!$tuple[2]) {
+                $cols[] = self::q($tuple[0]);
+                $marks[] = ":" . $tuple[0];
             }
-            $i++;
         }
-        $class .= ') VALUES(';
-        $i = 0;
-        while (isset(self::$_data[$i][0])) {
-            if (!self::$_data[$i][2]) {
-                $class .= ":" . self::$_data[$i][0] . "";
-                if (isset(self::$_data[$i + 1][0])) {
-                    $class .= ', ';
-                }
-            }
-            $i++;
-        }
-        $class .= ');",[' . PHP_EOL;
+        $class .= 'return self::get_from_id(application::$_bdd->query("INSERT INTO " . ' . self::q(self::$_table) . ' . " (" . ' . implode(' . ", " . ', $cols) . ' . ") VALUES(' . implode(', ', $marks) . ');",[' . PHP_EOL;
+
         $i = 0;
         while (isset(self::$_data[$i][0])) {
             if (!self::$_data[$i][2]) {
@@ -234,7 +320,7 @@ class entity_generator {
         //génére la fonction statique ( static ) get_structure
         $class .= "/** Retourne la structure de l'entity au format json */" . PHP_EOL
                 . 'public static function get_structure() {' . PHP_EOL
-                . "    return json_decode('" . json_encode(self::$_data) . "', true);" . PHP_EOL
+                . "    return json_decode(" . var_export(json_encode(self::$_data), true) . ", true);" . PHP_EOL
                 . '}' . PHP_EOL;
 
         //génére la fonction statique ( static ) get_collection
@@ -256,7 +342,7 @@ class entity_generator {
         //génére la fonction statique ( static ) get_table_array()
         $class .= "/** Retourne le contenu de la table sous forme d'un tableau a 2 dimensions */" . PHP_EOL
                 . 'public static function get_table_array($where = "", $params = []) {' . PHP_EOL
-                . '    $data = application::$_bdd->fetch("select * from ' . self::$_table . '" . (!empty($where) ? " where " . $where : "") . ";", $params);' . PHP_EOL
+                . '    $data = application::$_bdd->fetch("select * from " . ' . self::q(self::$_table) . ' . (!empty($where) ? " where " . $where : "") . ";", $params);' . PHP_EOL
                 . '    $tuples_array = [];' . PHP_EOL
                 . '    foreach (self::get_structure() as $s) {' . PHP_EOL
                 . '        if ($s[1] == "array") {' . PHP_EOL
@@ -287,7 +373,7 @@ class entity_generator {
         $class .= "/** Retourne le nombre d'entrées " . PHP_EOL
                 . '* ATTENTION, UTILISEZ DES REQUETES PREPAREES : where avec marqueurs (":param") et valeurs dans $params, jamais de valeur concaténée dans $where. */' . PHP_EOL
                 . 'public static function get_count($where = "", $params = [] ) {' . PHP_EOL
-                . '    $data = application::$_bdd->fetch("select count(*) as count from ' . self::$_table . '".(!empty($where)?" where " . $where:"").";", $params);' . PHP_EOL
+                . '    $data = application::$_bdd->fetch("select count(*) as count from " . ' . self::q(self::$_table) . ' . (!empty($where) ? " where " . $where : "") . ";", $params);' . PHP_EOL
                 . '    return $data[0]["count"];' . PHP_EOL
                 . '}' . PHP_EOL;
 
@@ -314,7 +400,7 @@ class entity_generator {
         //génére la fonction statique ( static ) delete_by_id
         $class .= "/** Supprime l'entité*/" . PHP_EOL
                 . 'public static function delete_by_id($id) {' . PHP_EOL
-                . '    application::$_bdd->query("delete from ' . self::$_table . ' where id=:id;", [":id" => (int) $id]);' . PHP_EOL
+                . '    application::$_bdd->query("delete from " . ' . self::q(self::$_table) . ' . " where id=:id;", [":id" => (int) $id]);' . PHP_EOL
                 . '}' . PHP_EOL;
 
         //génére la fonction de suppresion
@@ -326,16 +412,13 @@ class entity_generator {
         $class .= "/** Met a jour l'entité dans la base de donnée*/" . PHP_EOL
                 . 'public function update() { ' . PHP_EOL
                 . 'if ($this->_this_was_modified and !$this->_this_was_delete) { ' . PHP_EOL
-                . ' application::$_bdd->query("update ' . self::$_table . ' set ';
-        $i = 0;
-        while (isset(self::$_data[$i][0])) {
-            $class .= self::$_data[$i][0] . " = :" . self::$_data[$i][0] . "";
-            if (isset(self::$_data[$i + 1][0])) {
-                $class .= ', ';
-            }
-            $i++;
+                . ' application::$_bdd->query("update " . ' . self::q(self::$_table) . ' . " set " . ';
+        $sets = [];
+        foreach (self::$_data as $tuple) {
+            $sets[] = self::q($tuple[0]) . ' . " = :' . $tuple[0] . '"';
         }
-        $class .= ' where id=:id;",[":id" => $this->get_id(),';
+        $class .= implode(' . ", " . ', $sets);
+        $class .= ' . " where id=:id;",[":id" => $this->get_id(),';
         $i = 0;
         while (isset(self::$_data[$i][0])) {
             if (!self::$_data[$i][2]) {
@@ -384,33 +467,41 @@ class entity_generator {
     }
 
     /**
-     * Ecrit la class/entité générée dans un fichier
-     * 
-     * @param string $class Class à ecrire
-     * @param boolean $overwrite Overwrite le fichier (True/False)
+     * Écrit l'entité générée dans class/entity (chemin confiné par realpath).
+     * @param string $class Code de la classe
+     * @param boolean $overwrite Écraser le fichier existant
      */
     private static function create_class_file($class, $overwrite) {
-        if (is_dir("class")) {
-            $file = "class/entity/" . self::$_table . ".class.php";
-            $exist_file = file_exists($file);
-            if ($overwrite) {
-                if ($exist_file) {
-                    unlink($file);
-                }
-                self::write($file, $class);
-            } else {
-                if (!$exist_file) {
-                    self::write($file, $class);
-                }
+        if (!is_dir("class")) {
+            return;
+        }
+        $dir = realpath("class/entity");
+        if ($dir === false) {
+            dwf_exception::warning_exception(0, ["msg" => "entity_generator : le dossier class/entity est introuvable."]);
+            return;
+        }
+        $file = $dir . "/" . self::$_table . ".class.php";
+        if (is_link($file)) {
+            throw new RuntimeException("entity_generator : lien symbolique refusé dans class/entity");
+        }
+        if (file_exists($file)) {
+            $real = realpath($file);
+            if ($real === false or dirname($real) !== $dir) {
+                throw new RuntimeException("entity_generator : fichier hors de class/entity refusé");
             }
+            if ($overwrite) {
+                unlink($file);
+                self::write($file, $class);
+            }
+        } else {
+            self::write($file, $class);
         }
     }
 
     /**
-     * Fonction servant à l'écriture de la classe dans un fichier
-     * 
-     * @param string $file chemin et nom du fichier à créer
-     * @param string $class contenu du fichier à inscrire
+     * Écrit le fichier de l'entité.
+     * @param string $file Chemin du fichier
+     * @param string $class Contenu
      */
     private static function write($file, $class) {
         file_put_contents($file, $class);
@@ -418,17 +509,15 @@ class entity_generator {
     }
 
     /**
-     * créé la table de l'entité dans la base de données
+     * Retourne la requête CREATE TABLE de l'entité (identifiants délimités selon le moteur).
+     * @return string Requête SQL
      */
     private static function create_sql_table() {
-        $query = "CREATE TABLE IF NOT EXISTS " . self::$_table . " (id int(11) NOT NULL AUTO_INCREMENT, ";
+        $query = "CREATE TABLE IF NOT EXISTS " . bdd::ident(self::$_table) . " (id int(11) NOT NULL AUTO_INCREMENT, ";
         foreach (self::$_data as $tuple) {
             if ($tuple[0] != "id") {
-                if (in_array($tuple[1], ["string", "mail", "array", "password", "psw"])) {
-                    $query .= "" . $tuple[0] . " text NOT NULL, ";
-                } else {
-                    $query .= "" . $tuple[0] . " int(11) NOT NULL, ";
-                }
+                $type = (in_array($tuple[1], ["string", "mail", "array", "password", "psw"], true) ? "text" : "int(11)");
+                $query .= bdd::ident($tuple[0]) . " " . $type . " NOT NULL, ";
             }
         }
         $query .= "PRIMARY KEY (id) ) ENGINE=InnoDB DEFAULT CHARSET=utf8 AUTO_INCREMENT=1;";

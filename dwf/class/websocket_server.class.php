@@ -195,10 +195,10 @@ class websocket_server {
                     ["token", "string", false]
                 ]
             ]);
-            $col = ws_token::get_collection("user=" . session::get_user_id());
+            $col = ws_token::get_collection("user=:user", [":user" => (int) session::get_user_id()]);
             if (count($col) == 0) {
                 ws_token::ajout(session::get_user_id(), "");
-                $col = ws_token::get_collection("user=" . session::get_user_id());
+                $col = ws_token::get_collection("user=:user", [":user" => (int) session::get_user_id()]);
             }
             $user = $col[0];
             $rand = rand();
@@ -215,7 +215,7 @@ class websocket_server {
      * @param string $token Token d'authentification
      */
     private function authentificate($client, $token) {
-        $ws_token = ws_token::get_collection("token='" . bdd::p($token) . "'");
+        $ws_token = ws_token::get_collection("token=:token", [":token" => (string) $token]);
         $count = count($ws_token);
         if ($count == 0) {
             self::log($client, "Auth fail : Invalid token");

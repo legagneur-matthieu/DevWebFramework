@@ -47,7 +47,7 @@ class bdd extends singleton {
                     $this->_pdo = new PDO("mysql:host=" . config::$_PDO_host . ";dbname=" . config::$_PDO_dbname, config::$_PDO_login, config::$_PDO_psw);
                 } catch (PDOException $PDOe) {
                     if ($PDOe->getCode() == 1049) {
-                        (new PDO("mysql:host=" . config::$_PDO_host . ";", config::$_PDO_login, config::$_PDO_psw))->query("CREATE DATABASE IF NOT EXISTS " . config::$_PDO_dbname . ";");
+                        (new PDO("mysql:host=" . config::$_PDO_host . ";", config::$_PDO_login, config::$_PDO_psw))->query("CREATE DATABASE IF NOT EXISTS " . self::ident(config::$_PDO_dbname, "mysql") . ";");
                         js::redir("");
                     } else {
                         try {
@@ -68,7 +68,8 @@ class bdd extends singleton {
      * contre les attaques SQL et JavaScript.
      * Cette méthode n'est plus utilisée par query() ni fetch() (requêtes préparées PDO).
      * 
-     * @deprecated since version 21.23.08 remplacé par la méthode static bdd:p()
+     * @deprecated since version 21.23.08 remplacé par la méthode static bdd:p(), elle-même dépréciée (voir bdd::p())
+     * @deprecated Ne protège pas des injections SQL actuelles utilisez bdd::query() / bdd::fetch().
      * @param string $var variable à protégée
      * @return string variable protégé
      */
@@ -82,7 +83,7 @@ class bdd extends singleton {
      * Elle n'est plus utilisée par les méthodes query() et fetch(), qui s'appuient sur les requêtes préparées PDO.
      * L'échappement HTML doit être réalisé à l'affichage.
      * 
-     * @deprecated Cette méthode n'est plus utilisée par le framework. Conservée pour compatibilité.
+     * @deprecated Ne protège pas des injections SQL actuelles utilisez bdd::query() / bdd::fetch().
      * @param string $var variable à protégée
      * @return string variable protégé
      */
@@ -112,6 +113,74 @@ class bdd extends singleton {
      */
     public static function up($var) {
         return stripcslashes($var);
+    }
+
+    /**
+     * Valide un identifiant SQL (nom de table ou de colonne) et le retourne délimité selon le moteur.
+     * Un identifiant ne pouvant pas être lié à une requête préparée, il est validé strictement
+     * (/^[A-Za-z_][A-Za-z0-9_]*$/, 64 caractères maximum) puis entouré de backticks (MySQL) ou de guillemets doubles (SQLite).
+     * 
+     * @param string $name Nom de table ou de colonne
+     * @param string $driver Moteur ("mysql" ou "sqlite"), celui de la configuration par défaut
+     * @return string Identifiant validé et délimité
+     * @throws InvalidArgumentException Si l'identifiant est invalide
+     */
+    public static function ident($name, $driver = "") {
+        if (!is_string($name) or strlen($name) > 64 or !preg_match('/^[A-Za-z_][A-Za-z0-9_]*$/', $name)) {
+            throw new InvalidArgumentException("Identifiant SQL invalide");
+        }
+        if (empty($driver)) {
+            $driver = (isset(config::$_PDO_type) ? config::$_PDO_type : "mysql");
+        }
+        return ($driver === "sqlite" ? '"' . $name . '"' : "`" . $name . "`");
+    }
+
+    /**
+     * Retourne les mots d'une requête SQL en minuscules, hors littéraux, identifiants délimités et commentaires.
+     * 
+     * @param string $statement Requête SQL
+     * @return array|null Mots de la requête, null si l'analyse échoue
+     */
+    private function sql_words($statement) {
+        $sqlite = (isset(config::$_PDO_type) and config::$_PDO_type == "sqlite");
+        $backslash = ($sqlite ? "" : "\\\\.|");
+        $char = ($sqlite ? "[^']" : "[^'\\\\]");
+        $pattern = "/'(?:{$backslash}{$char}|'')*'|\"(?:[^\"]|\"\")*\"|`[^`]*`|--[^\n]*|#[^\n]*|\/\*.*?\*\//s";
+        $clean = preg_replace($pattern, " ", $statement);
+        if (!is_string($clean)) {
+            return null;
+        }
+        return preg_split("/[^a-z0-9_]+/", strtolower($clean), -1, PREG_SPLIT_NO_EMPTY);
+    }
+
+    /**
+     * Indique si la requête contient le mot-clé SELECT (hors littéraux, identifiants délimités et commentaires).
+     * Une colonne "selected" ou une donnée contenant "select" ne sont donc pas détectées.
+     * 
+     * @param string $statement Requête SQL
+     * @return bool SELECT présent (true en cas d'échec de l'analyse, par prudence)
+     */
+    private function has_select($statement) {
+        $words = $this->sql_words($statement);
+        return ($words === null or in_array("select", $words, true));
+    }
+
+    /**
+     * Indique si la requête est une lecture : elle commence par SELECT, SHOW, PRAGMA, EXPLAIN, DESCRIBE ou VALUES, 
+     * ou par WITH sans instruction d'écriture (insert, update, delete, replace).
+     * 
+     * @param string $statement Requête SQL
+     * @return bool Requête de lecture
+     */
+    private function is_read($statement) {
+        $words = $this->sql_words($statement);
+        if (empty($words)) {
+            return false;
+        }
+        if (in_array($words[0], ["select", "show", "pragma", "explain", "describe", "values"], true)) {
+            return true;
+        }
+        return ($words[0] === "with" and in_array("select", $words, true) and !array_intersect($words, ["insert", "update", "delete", "replace"]));
     }
 
     /**
@@ -152,7 +221,7 @@ class bdd extends singleton {
             $statement = $this->mysql_to_sqlite($statement);
         }        
         list($statement, $params) = $this->params_filter($statement, $params);
-        (!strstr(strtolower($statement), "select") ? true : dwf_exception::throw_exception(603, ["__m__" => "query", "__statement__" => $statement]));
+        (!$this->has_select($statement) ? true : dwf_exception::throw_exception(603, ["__m__" => "query", "__statement__" => $statement]));
         ($query = $this->_pdo->prepare($statement))->execute($params) ? true : dwf_exception::throw_exception(602, ["__statement__" => $statement]);
         self::$_debug["memory"] += ((memory_get_usage() - self::$_debug["memory"]));
         return (strstr(strtolower($statement), "insert")) ? $this->_pdo->lastInsertId() : false;
@@ -173,10 +242,45 @@ class bdd extends singleton {
             $statement = $this->mysql_to_sqlite($statement);
         }
         list($statement, $params) = $this->params_filter($statement, $params);
-        (strstr(strtolower($statement), "select") ? true : dwf_exception::throw_exception(603, ["__m__" => "query", "__statement__" => $statement]));
+        ($this->is_read($statement) ? true : dwf_exception::throw_exception(603, ["__m__" => "query", "__statement__" => $statement]));
         (($query = $this->_pdo->prepare($statement))->execute($params) ? true : dwf_exception::throw_exception(602, ["__statement__" => $statement]));
         self::$_debug["memory"] += ((memory_get_usage() - self::$_debug["memory"]));
         return $query->fetchAll(PDO::FETCH_ASSOC);
+    }
+
+    /**
+     * Démarre une transaction PDO
+     * @return bool Succès
+     */
+    public function begin_transaction() {
+        return $this->_pdo->beginTransaction();
+    }
+
+    /**
+     * Valide la transaction PDO en cours
+     * @return bool Succès
+     */
+    public function commit() {
+        return $this->_pdo->commit();
+    }
+
+    /**
+     * Annule la transaction PDO en cours
+     * @return bool Succès
+     */
+    public function rollback() {
+        if ($this->_pdo->inTransaction()) {
+            return $this->_pdo->rollBack();
+        }
+        return false;
+    }
+
+    /**
+     * Indique si une transaction PDO est en cours
+     * @return bool Transaction en cours ou non
+     */
+    public function inTransaction() {
+        return $this->_pdo->inTransaction();
     }
 
     /**

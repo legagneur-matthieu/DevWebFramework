@@ -21,11 +21,44 @@ class config {
 class new_app {
 
     /**
+     * Valeurs validées du formulaire
+     * @var array Valeurs validées du formulaire
+     */
+    private $_values = [];
+
+    /**
+     * Démarre la session PHP propre à new_app (support du jeton CSRF)
+     */
+    private function session_start() {
+        if (session_status() !== PHP_SESSION_ACTIVE) {
+            ini_set("session.cookie_samesite", "Lax");
+            ini_set("session.cookie_httponly", "1");
+            ini_set("session.use_strict_mode", "1");
+            session_name("new_app_sid");
+            session_start();
+        }
+        if (empty($_SESSION["new_app_csrf"]) or !is_string($_SESSION["new_app_csrf"])) {
+            $_SESSION["new_app_csrf"] = bin2hex(random_bytes(16));
+        }
+    }
+
+    /**
+     * Vérifie le jeton CSRF (comparaison en temps constant) puis le renouvelle
+     * @return bool Jeton valide ou non
+     */
+    private function csrf_check() {
+        $valid = (isset($_POST["new_app_csrf"]) and is_string($_POST["new_app_csrf"]) and hash_equals($_SESSION["new_app_csrf"], $_POST["new_app_csrf"]));
+        $_SESSION["new_app_csrf"] = bin2hex(random_bytes(16));
+        return $valid;
+    }
+
+    /**
      * Cette classe permet de créer une nouvelle application dans DWF
      */
     public function __construct() {
         $this->classloader();
         service::security_check();
+        $this->session_start();
         new html5();
         $this->header();
         $this->form();
@@ -57,6 +90,7 @@ class new_app {
     private function form() {
         $form = new form();
         echo $form->get_open_form();
+        echo '<input type="hidden" name="new_app_csrf" value="' . $_SESSION["new_app_csrf"] . '" />';
         ?>
         <div class="row">
             <div class="col-sm-6 border_right">
@@ -188,25 +222,112 @@ class new_app {
     }
 
     /**
+     * Retourne une valeur POST sous forme de chaîne
+     * @param string $key Nom du champ
+     * @return string Valeur ("" si absente ou si ce n'est pas une chaîne)
+     */
+    private function post($key) {
+        return (isset($_POST[$key]) and is_string($_POST[$key])) ? $_POST[$key] : "";
+    }
+
+    /**
+     * Valide les champs du formulaire (liste blanche, expressions régulières strictes)
+     * @return array Liste des erreurs (vide si tout est valide), les valeurs validées sont dans $this->_values
+     */
+    private function validate() {
+        $err = [];
+        $v = [];
+        $v["dirname"] = strtolower($this->post("dirname"));
+        if (!preg_match('/^[a-z0-9][a-z0-9_-]{0,63}$/', $v["dirname"])) {
+            $err[] = "Nom du dossier invalide (lettres, chiffres, _ et - uniquement)";
+        } elseif (file_exists("../" . $v["dirname"])) {
+            $err[] = "Le dossier existe déjà";
+        }
+        $v["title"] = $this->post("title");
+        if (!preg_match('/^[^\x00-\x1F\x7F]{1,100}$/u', $v["title"])) {
+            $err[] = "Titre invalide (1 à 100 caractères, sans caractère de contrôle)";
+        }
+        $v["prefix"] = $this->post("prefix");
+        if (!preg_match('/^[A-Za-z0-9_]{1,32}$/', $v["prefix"])) {
+            $err[] = "Préfixe invalide (lettres, chiffres et _ uniquement)";
+        }
+        $v["hash"] = $this->post("hash");
+        if (!in_array($v["hash"], hash_algos(), true)) {
+            $err[] = "Algorithme de hash inconnu";
+        }
+        $v["theme"] = $this->post("theme");
+        if ($v["theme"] !== "default" and !in_array($v["theme"], bootstrap_theme::get_bootstrap_themes(), true)) {
+            $err[] = "Thème inconnu";
+        }
+        $v["pdo_type"] = $this->post("pdo_type");
+        if (!in_array($v["pdo_type"], ["mysql", "sqlite"], true)) {
+            $err[] = "Type de base de données inconnu";
+        }
+        $v["pdo_dbname"] = $this->post("pdo_dbname");
+        if (!preg_match('/^[A-Za-z_][A-Za-z0-9_]{0,63}$/', $v["pdo_dbname"])) {
+            $err[] = "Nom de base de données invalide (lettres, chiffres et _ uniquement)";
+        }
+        $v["pdo_host"] = $this->post("pdo_host");
+        $v["pdo_login"] = $this->post("pdo_login");
+        $v["pdo_psw"] = $this->post("pdo_psw");
+        $v["smtp_host"] = $this->post("smtp_host");
+        $v["smtp_login"] = $this->post("smtp_login");
+        $v["smtp_psw"] = $this->post("smtp_psw");
+        $v["ws_host"] = $this->post("ws_host");
+        if ($v["pdo_type"] === "sqlite") {
+            $v["pdo_host"] = $v["pdo_login"] = $v["pdo_psw"] = "";
+        }
+        $v["smtp_auth"] = ($this->post("smtp_auth") === "0" ? "false" : "true");
+        if ($v["smtp_auth"] === "false") {
+            $v["smtp_login"] = $v["smtp_psw"] = "";
+        }
+        foreach (["pdo_host", "smtp_host", "ws_host"] as $k) {
+            if ($v[$k] !== "" and !preg_match('/^[A-Za-z0-9._:\-]{1,255}$/', $v[$k])) {
+                $err[] = "Hôte invalide : " . $k;
+            }
+        }
+        foreach (["pdo_login", "pdo_psw", "smtp_login", "smtp_psw"] as $k) {
+            if (!preg_match('/^[^\x00-\x1F\x7F]{0,255}$/u', $v[$k])) {
+                $err[] = "Valeur invalide (sans caractère de contrôle, 255 caractères maximum) : " . $k;
+            }
+        }
+        $v["ws_port"] = $this->post("ws_port");
+        if (!ctype_digit($v["ws_port"]) or (int) $v["ws_port"] < 1 or (int) $v["ws_port"] > 65535) {
+            $err[] = "Port websocket invalide (1 à 65535)";
+        }
+        $v["ws_ssl"] = ($this->post("ws_ssl") === "1" ? "true" : "false");
+        $this->_values = $v;
+        return $err;
+    }
+
+    /**
+     * Prépare une valeur à insérer entre guillemets doubles dans un fichier PHP généré
+     * @param string $value Valeur déjà validée (sans caractère de contrôle)
+     * @return string Valeur utilisable dans une chaîne PHP entre guillemets doubles
+     */
+    private function php_str($value) {
+        return strtr($value, ["\\" => "\\\\", '"' => '\\"', "$" => "\\$"]);
+    }
+
+    /**
      * Execution du formulaire
      */
     private function exec() {
         if (isset($_POST["dirname"])) {
-            if ($_POST["smtp_auth"] === "0") {
-                $_POST["smtp_auth"] = "false";
-                $_POST["smtp_login"] = "";
-                $_POST["smtp_psw"] = "";
-            } else {
-                $_POST["smtp_auth"] = "true";
+            if (!$this->csrf_check()) {
+                http_response_code(403);
+                js::alert("Jeton CSRF invalide, rechargez la page.");
+                return;
             }
-            if ($_POST["pdo_type"] === "sqlite") {
-                $_POST["pdo_host"] = "";
-                $_POST["pdo_login"] = "";
-                $_POST["pdo_psw"] = "";
+            $err = $this->validate();
+            if (!empty($err)) {
+                js::alert(implode("\n", $err));
+                return;
             }
             $this->create_dir();
             $this->create_database();
-            js::alertify_alert_redir($_POST["title"] . " a été créé avec succès !", "../" . $_POST["dirname"] . "/index.php");
+            $msg = strtr(htmlspecialchars($this->_values["title"], ENT_QUOTES, "UTF-8"), ["\\" => "&#92;"]);
+            js::alertify_alert_redir($msg . " a été créé avec succès !", "../" . $this->_values["dirname"] . "/index.php");
         }
     }
 
@@ -214,7 +335,7 @@ class new_app {
      * Fonction de création des dossiers et fichiers des applications
      */
     private function create_dir() {
-        $dir = "../" . strtolower($_POST["dirname"]);
+        $dir = "../" . $this->_values["dirname"];
         $dir_class = $dir . "/class";
         $dir_entity = $dir . "/class/entity";
         $dir_src = $dir . "/src";
@@ -244,29 +365,30 @@ class new_app {
         $this->create_file($file_index, file_get_contents("./new_app_tpl/index"));
         /* page */
         $pages = strtr(file_get_contents("./new_app_tpl/pages"), [
-            "{{TITLE}}" => $_POST["title"],
+            "{{TITLE}}" => htmlspecialchars($this->_values["title"], ENT_QUOTES, "UTF-8"),
             "{{YEAR}}" => date("Y")
         ]);
         $this->create_file($file_pages, $pages);
         /* config */
+        $v = $this->_values;
         $config = strtr(file_get_contents("./new_app_tpl/config"), [
-            "{{PDO_TYPE}}" => $_POST["pdo_type"],
-            "{{PDO_HOST}}" => $_POST["pdo_host"],
-            "{{PDO_DBNAME}}" => $_POST["pdo_dbname"],
-            "{{PDO_LOGIN}}" => $_POST["pdo_login"],
-            "{{PDO_PSW}}" => $_POST["pdo_psw"],
-            "{{HASH_ALGO}}" => $_POST["hash"],
+            "{{PDO_TYPE}}" => $v["pdo_type"],
+            "{{PDO_HOST}}" => $this->php_str($v["pdo_host"]),
+            "{{PDO_DBNAME}}" => $v["pdo_dbname"],
+            "{{PDO_LOGIN}}" => $this->php_str($v["pdo_login"]),
+            "{{PDO_PSW}}" => $this->php_str($v["pdo_psw"]),
+            "{{HASH_ALGO}}" => $v["hash"],
             "{{SALT}}" => base64_encode(random_bytes(32)),
-            "{{TITLE}}" => $_POST["title"],
-            "{{PREFIX}}" => $_POST["prefix"],
-            "{{THEME}}" => $_POST["theme"],
-            "{{SMTP_HOST}}" => $_POST["smtp_host"],
-            '"{{SMTP_AUTH}}"' => $_POST["smtp_auth"],
-            "{{SMTP_LOGIN}}" => $_POST["smtp_login"],
-            "{{SMTP_PSW}}" => $_POST["smtp_psw"],
-            "{{WS_HOST}}" => $_POST["ws_host"],
-            "{{WS_PORT}}" => $_POST["ws_port"],
-            '"{{WS_SSL}}"' => $_POST["ws_ssl"],
+            "{{TITLE}}" => $this->php_str($v["title"]),
+            "{{PREFIX}}" => $v["prefix"],
+            "{{THEME}}" => $v["theme"],
+            "{{SMTP_HOST}}" => $v["smtp_host"],
+            '"{{SMTP_AUTH}}"' => $v["smtp_auth"],
+            "{{SMTP_LOGIN}}" => $this->php_str($v["smtp_login"]),
+            "{{SMTP_PSW}}" => $this->php_str($v["smtp_psw"]),
+            "{{WS_HOST}}" => $v["ws_host"],
+            "{{WS_PORT}}" => $v["ws_port"],
+            '"{{WS_SSL}}"' => $v["ws_ssl"],
         ]);
         $this->create_file($file_config, $config);
         //services
@@ -309,18 +431,19 @@ class new_app {
      * Créé la base de données
      */
     private function create_database() {
+        $v = $this->_values;
         try {
-            switch ($_POST["pdo_type"]) {
+            switch ($v["pdo_type"]) {
                 case "sqlite":
-                    file_put_contents("../" . strtolower($_POST["dirname"]) . "/class/entity/" . $_POST["pdo_dbname"] . ".sqlite", "");
+                    file_put_contents("../" . $v["dirname"] . "/class/entity/" . $v["pdo_dbname"] . ".sqlite", "");
                     break;
                 case "mysql":
                 default:
-                    (new PDO("mysql:host=" . $_POST["pdo_host"], $_POST["pdo_login"], $_POST["pdo_psw"]))->query("create database if not exists " . addslashes($_POST["pdo_dbname"]));
+                    (new PDO("mysql:host=" . $v["pdo_host"], $v["pdo_login"], $v["pdo_psw"]))->query("CREATE DATABASE IF NOT EXISTS " . bdd::ident($v["pdo_dbname"], "mysql"));
                     break;
             }
         } catch (Exception $exc) {
-            echo $exc->getTraceAsString();
+            echo htmlspecialchars($exc->getMessage(), ENT_QUOTES, "UTF-8");
         }
     }
 

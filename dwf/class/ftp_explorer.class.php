@@ -4,6 +4,7 @@
  * Cette classe permet d'afficher et explorer une arborescence FTP <strong>PUBLIQUE</strong>
  * le compte FTP renseigné dans cette classe ne doit avoir que des droits de consultation ( aucun droit d'ajout/modification/suppression)
  *
+ * @deprecated Préférer g_elFinder, plus complet et mieux intégré au framework.
  * @author LEGAGNEUR Matthieu <legagneur.matthieu@gmail.com>
  */
 class ftp_explorer {
@@ -50,7 +51,7 @@ class ftp_explorer {
         if ($nlist = ftp_nlist($this->_ftp_connect, $dir)) {
             $li = "";
             foreach ($nlist as $file) {
-                $name = strtr($dirorfile, ["../" => "", "./" => "", $dir . "/" => ""]);
+                $name = basename($file);
                 if (@ftp_chdir($this->_ftp_connect, $file)) {
                     $id = strtr($file, [" " => "", "/" => "_"]);
                     $a = tags::tag("a", ["href" => "#" . $id, "id" => $id, "name" => $id], html_structures::glyphicon("folder-open", "Dossier") . " " . $name) .
@@ -60,7 +61,7 @@ class ftp_explorer {
                 }
                 $li .= tags::tag("li", [], $a);
             }
-            return tags::tag(ul, ["class" => "ftp_explorer"], $li);
+            return tags::tag("ul", ["class" => "ftp_explorer"], $li);
         }
     }
 

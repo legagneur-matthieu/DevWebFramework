@@ -36,9 +36,9 @@ class vticker {
     /**
      * Créé un vTicker (suite de phrases qui défilent)
      * 
-     * @param array $data liste des éléments à afficher
+     * @param array $data liste des éléments à afficher (HTML passé par html_sanitizer::clean)
      * @param string $id id CSS du vTicker
-     * @param array $params surcharge les paramètres à appliquer au vTicker ( laissez par defaut ou voir la documentation )
+     * @param array $params surcharge les paramètres à appliquer au vTicker (code JavaScript voulu par le développeur, laissé brut ; laissez par defaut ou voir la documentation)
      */
     public function __construct($data, $id = "vticker", $params = array()) {
         if (!self::$_called) {
@@ -48,7 +48,7 @@ class vticker {
         ?>
         <script type="text/javascript" nonce="<?= csp::get_nonce() ?>">
             $(document).ready(function () {
-                $('#<?= $id; ?>').vTicker({
+                $(<?= js::secure_var("#" . $id); ?>).vTicker({
         <?php
         foreach ($params as $key => $value) {
             $this->_params[$key] = $value;
@@ -63,7 +63,7 @@ class vticker {
         <?php
         $ul = [];
         foreach ($data as $value) {
-            $ul[] = $value;
+            $ul[] = html_sanitizer::clean($value);
         }
         echo tags::tag("div", ["id" => $id], html_structures::ul($ul));
     }

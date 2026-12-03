@@ -19,7 +19,7 @@ class ratioblocks {
      * @param string $id CSS du bloc
      * @param int $width largeur du bloc en PX
      * @param float $ratio ratio du bloc en décimale
-     * @param string $contenu contenu HTML du bloc
+     * @param string $contenu contenu HTML du bloc (passé par html_sanitizer::clean)
      */
     public function __construct($id, $width, $ratio, $contenu) {
         if (!self::$_called) {
@@ -29,12 +29,12 @@ class ratioblocks {
         ?>
         <script type="text/javascript" nonce="<?= csp::get_nonce() ?>">
             $(document).ready(function () {
-                $("#<?= $id; ?>").css("width", "<?= ((int) $width); ?>px");
-                $("#<?= $id; ?>").before().css("padding-top", "<?= ((int) $width * $ratio); ?>px");
+                $(<?= js::secure_var("#" . $id); ?>).css("width", <?= js::secure_var(((int) $width) . "px"); ?>);
+                $(<?= js::secure_var("#" . $id); ?>).before().css("padding-top", <?= js::secure_var(((int) $width * (float) $ratio) . "px"); ?>);
             });
         </script>
         <?php
-        echo tags::tag("div", ["id" => $id, "class" => "box"], tags::tag("div", ["class" => "box_content"], $contenu));
+        echo tags::tag("div", ["id" => $id, "class" => "box"], tags::tag("div", ["class" => "box_content"], html_sanitizer::clean($contenu)));
     }
 
 }

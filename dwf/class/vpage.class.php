@@ -33,12 +33,13 @@ class vpage {
                 file_put_contents($sfile, file_get_contents(__DIR__ . "/vpage/s_vpage"));
             }
             application::$_bdd->query("delete from dwf_vpage where mt<:mt;", [":mt" => time()]);
+            $content = html_sanitizer::clean($content);
             $key = application::hash("{$title}_{$content}");
             dwf_vpage::ajout(time() + $ttl, $key, $title, $content);
-            echo tags::tag("iframe", ["src" => "./services/index.php?service=s_vpage&key={$key}", "id" => $title, "class" => "w-100"], "");
+            echo tags::tag("iframe", ["src" => "./services/index.php?service=s_vpage&key=" . urlencode($key), "id" => htmlspecialchars($title, ENT_QUOTES, "UTF-8"), "class" => "w-100"], "");
             ?>
             <script nonce="<?= csp::get_nonce() ?>">
-                $('#<?= $title ?>').on('load', function () {
+                $(<?= js::secure_var("#" . $title) ?>).on('load', function () {
                     $(this).height($(this).contents().find('html').outerHeight(true));
                 });
             </script>

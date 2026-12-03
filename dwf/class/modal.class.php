@@ -34,22 +34,31 @@ class modal {
      * @param string $a_text Texte du lien
      * @param string $id Identifiant unique du lien
      * @param string $title Title du lien
-     * @param string $titre Titre du modal
-     * @param string $data HTML du modal
+     * @param string $titre Titre du modal (HTML passé par html_sanitizer::clean, puis attribut data-titre)
+     * @param string $data HTML du modal (passé par html_sanitizer::clean, puis attribut data-data en base64)
      * @param string $class class CSS
      */
     public function link_open_modal($a_text, $id, $title, $titre, $data, $class) {
+        $titre = html_sanitizer::clean($titre);
+        $data = html_sanitizer::clean($data);
         ?>
         <script type="text/javascript" nonce="<?= csp::get_nonce() ?>">
             $(document).ready(function () {
-                $("a#<?= $id; ?>").click(function () {
-                    $("#modal>div").html(stripslashes("<h1>" + $(this).attr("data-titre")) + "</h1><hr />" + base64_decode($(this).attr("data-data")));
+                $(<?= js::secure_var("a#" . $id); ?>).click(function () {
+                    $("#modal>div").html("<h1>" + $(this).attr("data-titre") + "</h1><hr />" + base64_decode($(this).attr("data-data")));
                     showModal($('#modal'));
                 });
             });
         </script>
         <?php
-        return tags::tag("a", ["href" => "#" . $id, "id" => $id, "class" => $class, "data-titre" => addslashes($titre), "data-data" => base64_encode($data), "title" => $title], $a_text);
+        return tags::tag("a", [
+            "href" => "#" . $id,
+            "id" => $id,
+            "class" => $class,
+            "data-titre" => htmlspecialchars($titre, ENT_QUOTES, "UTF-8"),
+            "data-data" => htmlspecialchars(base64_encode($data), ENT_QUOTES, "UTF-8"),
+            "title" => htmlspecialchars($title, ENT_QUOTES, "UTF-8"),
+        ], $a_text);
     }
 
 }

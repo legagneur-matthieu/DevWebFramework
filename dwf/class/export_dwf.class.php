@@ -117,11 +117,6 @@ class export_dwf {
         if (!file_exists($dir)) {
             mkdir($dir, 0777, true);
         }
-        debug::print_r([
-            "projet" => $project,
-            "base" => $this->_base,
-            "dir" => $dir,
-        ]);
         $zip_file = "{$dir}/{$project}.zip";
         if (file_exists($zip_file)) {
             unlink($zip_file);
@@ -141,7 +136,6 @@ class export_dwf {
             realpath("{$this->_base}/dwf/cli/start.php"),
         ]);
         foreach ($files as $file) {
-            debug::print_r("add {$file}");
             if (is_dir($file)) {
                 $this->add_dir($file);
             } else {

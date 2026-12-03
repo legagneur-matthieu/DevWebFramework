@@ -160,7 +160,7 @@ class admin_controle {
                         break;
                     default:
                         $elem = $element[1];
-                        $elem = $elem::get_table_array("1=1 order by " . bdd::p($this->_relations[$element[0]]));
+                        $elem = $elem::get_table_array("1=1 order by " . bdd::ident($this->_relations[$element[0]]));
                         $option = [];
                         foreach ($elem as $e) {
                             $option[] = [$e["id"], $e[$this->_relations[$element[0]]]];
@@ -181,13 +181,13 @@ class admin_controle {
      */
     private function ajout_exec($form) {
         if (isset($_POST["admin_form_ajout"]) and $form->csrf_check()) {
-            $req = "INSERT INTO " . bdd::p($this->_entity) . " (";
+            $req = "INSERT INTO " . bdd::ident($this->_entity) . " (";
             $key = "";
             $value = "";
             $params = [];
             foreach ($this->_structure as $element) {
                 if (!$element[2]) {
-                    $key .= " {$element[0]},";
+                    $key .= " " . bdd::ident($element[0]) . ",";
                     $value .= " :{$element[0]},";
                     if ($element[1] == "psw" or $element[1] == "password") {
                         $params[":{$element[0]}"] = application::hash($_POST[$element[0]],true);
@@ -241,7 +241,7 @@ class admin_controle {
                         break;
                     default:
                         $elem = $element[1];
-                        $elem = $elem::get_table_array("1=1 order by " . bdd::p($this->_relations[$element[0]]));
+                        $elem = $elem::get_table_array("1=1 order by " . bdd::ident($this->_relations[$element[0]]));
                         $option = [];
                         foreach ($elem as $e) {
                             $selected = false;

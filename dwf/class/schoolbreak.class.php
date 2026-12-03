@@ -18,7 +18,7 @@ class schoolbreak {
             if(!file_exists("./src/schoolbreak")){
                 mkdir("./src/schoolbreak");
             }
-            $url = "https://data.education.gouv.fr/api/records/1.0/search/?dataset=fr-en-calendrier-scolaire&q=&rows=20&&exclude.population=Enseignants&refine.location={$academie}&refine.annee_scolaire=";
+            $url = "https://data.education.gouv.fr/api/records/1.0/search/?dataset=fr-en-calendrier-scolaire&q=&rows=20&&exclude.population=Enseignants&refine.location=" . rawurlencode($academie) . "&refine.annee_scolaire=";
             $scoolbreak = [];
             foreach ([
         ($y - 1) . "-" . $y,
@@ -47,8 +47,8 @@ class schoolbreak {
                 if ($sb["end"] >= time()) {
                     $data[] = [
                         $sb["name"] . ($sb["start"] < time() ? " <small><i>(en cours)</i></small>" : ""),
-                        tags::tag("span", ["title" => ($sb["start"] > time() ? "dans " . ((int) (($sb["start"] - time()) / 84600)) . " jours" : "")], date("d/m/Y", $sb["start"])),
-                        tags::tag("span", ["title" => "dans " . ((int) (($sb["end"] - time()) / 84600)) . " jours"], date("d/m/Y", $sb["end"])),
+                        tags::tag("span", ["title" => ($sb["start"] > time() ? "dans " . ((int) (($sb["start"] - time()) / 86400)) . " jours" : "")], date("d/m/Y", $sb["start"])),
+                        tags::tag("span", ["title" => "dans " . ((int) (($sb["end"] - time()) / 86400)) . " jours"], date("d/m/Y", $sb["end"])),
                     ];
                 }
             }

@@ -28,8 +28,8 @@ class cytoscape {
         <script type="text/javascript" nonce="<?= csp::get_nonce() ?>">
             $(document).ready(function () {
                 cytoscape({
-                    container: $("#<?= $id; ?>"),
-                    elements: [<?= $this->mk_graf($data); ?>],
+                    container: $(<?= js::secure_var("#" . $id); ?>),
+                    elements: <?= js::secure_var($this->mk_graf($data)); ?>,
                     style: [
                         {selector: 'node', css: {'content': 'data(id)', 'width': '25px', 'background-color': 'lightblue'}},
                         {selector: 'edge', css: {'target-arrow-shape': 'triangle', 'line-color': 'lightgray', 'target-arrow-color': 'lightgray', 'curve-style': 'bezier'}}
@@ -46,24 +46,25 @@ class cytoscape {
      * Fonction récursive qui formate les données pour le graphe
      * @param array $data Données du graphe exemple : array("A"=>array("B","C"), "B"=>array("C"), "C"=>array("A"));
      * @param string $kp clé parente
-     * @return string cytoscape.elements
+     * @return array cytoscape.elements (tableau PHP encodé ensuite par js::secure_var)
      */
     private function mk_graf($data, $kp = "") {
-        $json = "";
+        $elements = [];
         foreach ($data as $key => $value) {
             if (is_array($value)) {
-                $json .= "{data: { id: '" . addslashes($key) . "' }}," . $this->mk_graf($value, $key);
+                $elements[] = ["data" => ["id" => (string) $key]];
+                $elements = array_merge($elements, $this->mk_graf($value, $key));
             } else {
                 if (!is_int($key) == true) {
                     $value = $key . " : " . $value;
                 }
-                $json .= "{data: { id: '" . addslashes($value) . "' }},";
+                $elements[] = ["data" => ["id" => (string) $value]];
             }
             if (!empty($kp) and ! is_int($kp)) {
-                $json .= "{data: { source: '" . addslashes($kp) . "', target: '" . addslashes(is_array($value) ? $key : $value) . "' }},";
+                $elements[] = ["data" => ["source" => (string) $kp, "target" => (string) (is_array($value) ? $key : $value)]];
             }
         }
-        return $json;
+        return $elements;
     }
 
 }

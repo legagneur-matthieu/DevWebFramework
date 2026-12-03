@@ -81,7 +81,7 @@ class leaflet {
      * Ajoute un marqueur sur la carte
      * @param float $x coordonnées X (latitide) du marqueur
      * @param float $y coordonnées Y (longitude) du marqueur
-     * @param string $desc Description HTML du marqueur (s'affiche en "popup")
+     * @param string $desc Description HTML du marqueur (popup : html_sanitizer::clean puis js::secure_var)
      * @param boolean $first Premier marqueur de l'itinéraire, à préciser si $this->optimise_itineraire() est utilisé
      */
     public function add_marker($x, $y, $desc, $first = false) {
@@ -93,7 +93,7 @@ class leaflet {
      * @param float $x Coordonnées X du centre du cercle
      * @param float $y Coordonnées Y du centre du cercle
      * @param int $rayon Rayon du cercle ( en mètre )
-     * @param string $desc Description HTML du cercle (s'affiche en "popup")
+     * @param string $desc Description HTML du cercle (popup : html_sanitizer::clean puis js::secure_var)
      * @param string $color couleur du cercle (couleur CSS)
      * @param float $opacity opacité du cercle ( entre 0 et 1 )
      */
@@ -104,7 +104,7 @@ class leaflet {
     /**
      * Ajoute un polygone à partir d'un tableau de coordonnées
      * @param array $data tableau de coordonnées à 2 dimensions (associatif) : array( array("x"=>coordX,"y"=>coordY), array("x"=>coordX,"y"=>coordY))
-     * @param string $desc Description du polygon
+     * @param string $desc Description HTML du polygone (popup : html_sanitizer::clean puis js::secure_var)
      */
     public function add_polygon($data, $desc) {
         $this->_polygon[] = ["data" => $data, "desc" => $desc];
@@ -162,20 +162,20 @@ class leaflet {
             <script type="text/javascript" nonce="<?= csp::get_nonce() ?>">
                 $(document).ready(function () {
                     navigator.geolocation.getCurrentPosition(function (pos) {
-                    L.marker([pos.coords.latitude, pos.coords.longitude]).bindPopup("Vous êtes ici").addTo(map<?= $this->_id; ?>);
+                    L.marker([pos.coords.latitude, pos.coords.longitude]).bindPopup("Vous êtes ici").addTo(window[<?= js::secure_var("map" . $this->_id); ?>]);
                             L.Routing.control({
                             waypoints: [
                                     L.Routing.waypoint(L.latLng(pos.coords.latitude, pos.coords.longitude), "Vous êtes ici"), <?php
             foreach ($this->_markers as $markers) {
                 ?>
-                                L.Routing.waypoint(L.latLng(<?= $markers["x"]; ?>, <?= $markers["y"]; ?>), "<?= $markers["desc"]; ?>"), <?php
+                                L.Routing.waypoint(L.latLng(<?= js::secure_var((float) $markers["x"]); ?>, <?= js::secure_var((float) $markers["y"]); ?>), <?= js::secure_var(html_sanitizer::clean($markers["desc"])); ?>), <?php
             }
             ?>
                             ],
                                     Formatter: [
                                             language = "fr"
                                     ]
-                            }).addTo(map<?= $this->_id; ?>);
+                            }).addTo(window[<?= js::secure_var("map" . $this->_id); ?>]);
                     });
                     }
                     );</script>
@@ -189,14 +189,14 @@ class leaflet {
             <?php
             foreach ($this->_markers as $markers) {
                 ?>
-                            L.Routing.waypoint(L.latLng(<?= $markers["x"]; ?>, <?= $markers["y"]; ?>), "<?= $markers["desc"]; ?>"), <?php
+                            L.Routing.waypoint(L.latLng(<?= js::secure_var((float) $markers["x"]); ?>, <?= js::secure_var((float) $markers["y"]); ?>), <?= js::secure_var(html_sanitizer::clean($markers["desc"])); ?>), <?php
             }
             ?>
                         ],
                         Formatter: [
                             language = "fr"
                         ]
-                    }).addTo(map<?= $this->_id; ?>);
+                    }).addTo(window[<?= js::secure_var("map" . $this->_id); ?>]);
                 });</script>
             <?php
         }
@@ -218,29 +218,28 @@ class leaflet {
                     shadowSize: [41, 41],
                     shadowAnchor: [12, 30]
                 });
-                map<?= $this->_id; ?> = L.map('<?= $this->_id; ?>').setView([<?= $this->_view_init["x"]; ?>, <?= $this->_view_init["y"]; ?>], <?= $this->_view_init["zoom"]; ?>);
-                L.tileLayer('https://{s}.tile.osm.org/{z}/{x}/{y}.png', {attribution: ''}).addTo(map<?= $this->_id; ?>);
+                window[<?= js::secure_var("map" . $this->_id); ?>] = L.map(<?= js::secure_var($this->_id); ?>).setView([<?= js::secure_var((float) $this->_view_init["x"]); ?>, <?= js::secure_var((float) $this->_view_init["y"]); ?>], <?= js::secure_var((int) $this->_view_init["zoom"]); ?>);
+                L.tileLayer('https://{s}.tile.osm.org/{z}/{x}/{y}.png', {attribution: ''}).addTo(window[<?= js::secure_var("map" . $this->_id); ?>]);
         <?php
         foreach ($this->_markers as $value) {
             ?>
-                    L.marker([<?= $value["x"]; ?>,<?= $value["y"]; ?>],{icon: leaflet_default_marker}).bindPopup("<?= $value["desc"]; ?>").addTo(map<?= $this->_id; ?>);
+                    L.marker([<?= js::secure_var((float) $value["x"]); ?>,<?= js::secure_var((float) $value["y"]); ?>],{icon: leaflet_default_marker}).bindPopup(<?= js::secure_var(html_sanitizer::clean($value["desc"])); ?>).addTo(window[<?= js::secure_var("map" . $this->_id); ?>]);
             <?php
         }
         foreach ($this->_circles as $value) {
             ?>
-                    L.circle([<?= $value["x"]; ?>,<?= $value["y"]; ?>], <?= $value["r"]; ?>, {color: '<?= $value["color"]; ?>', fillColor: '<?= $value["color"]; ?>', fillOpacity: <?= $value["opacity"]; ?>}).bindPopup("<?= $value["desc"]; ?>").addTo(map<?= $this->_id; ?>);
+                    L.circle([<?= js::secure_var((float) $value["x"]); ?>,<?= js::secure_var((float) $value["y"]); ?>], <?= js::secure_var((float) $value["r"]); ?>, {color: <?= js::secure_var($value["color"]); ?>, fillColor: <?= js::secure_var($value["color"]); ?>, fillOpacity: <?= js::secure_var((float) $value["opacity"]); ?>}).bindPopup(<?= js::secure_var(html_sanitizer::clean($value["desc"])); ?>).addTo(window[<?= js::secure_var("map" . $this->_id); ?>]);
             <?php
         }
         foreach ($this->_polygon as $value) {
             ?>
-                    L.polygon([<?php
-            $poly = "";
+                    L.polygon(<?php
+            $poly = [];
             foreach ($value["data"] as $v) {
-                $poly .= "[" . $v["x"] . "," . $v["y"] . "],";
+                $poly[] = [(float) $v["x"], (float) $v["y"]];
             }
-            $poly .= "___";
-            echo strtr($poly, [",___" => ""]);
-            ?>]).bindPopup("<?= $value["desc"]; ?>").addTo(map<?= $this->_id; ?>);
+            echo js::secure_var($poly);
+            ?>).bindPopup(<?= js::secure_var(html_sanitizer::clean($value["desc"])); ?>).addTo(window[<?= js::secure_var("map" . $this->_id); ?>]);
             <?php
         }
         ?>

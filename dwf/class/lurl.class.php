@@ -51,7 +51,7 @@ class lurl {
     public function get_lurl($url) {
         return false;
         /*
-        $lurl = lurl_links::get_collection("url='" . bdd::p($url) . "'");
+        $lurl = lurl_links::get_collection("url=:url", [":url" => $url]);
         if (isset($lurl[0])) {
             $result = [
                 "status" => "success",

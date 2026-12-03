@@ -32,6 +32,11 @@ class messagerie {
      * @param string $tuple_user Nom du tuble de login/pseudo/nom de la table utilisateur
      */
     public function __construct($table_user, $tuple_user) {
+        foreach ([$table_user, $tuple_user] as $name) {
+            if (!is_string($name) or strlen($name) > 64 or !preg_match('/^[A-Za-z_][A-Za-z0-9_]*$/', $name)) {
+                throw new InvalidArgumentException("messagerie : nom de table ou de colonne invalide");
+            }
+        }
         $this->_time = new time();
         $this->_table_user = $table_user;
         $this->_tuple_user = $tuple_user;
@@ -39,11 +44,21 @@ class messagerie {
             ["id", "int", true],
             ["heur", "string", false],
             ["contenu", "string", false],
-            ["emet", "user", false],
-            ["dest", "user", false],
+            ["emet", $table_user, false],
+            ["dest", $table_user, false],
             ["supp", "int", false]
                 ], "message");
         $this->sub_menu();
+    }
+
+    /**
+     * Retourne le nom affiché d'un utilisateur (accesseur issu de $tuple_user).
+     * @param object|false $user Entité utilisateur
+     * @return string Nom, ou chaîne vide si indisponible
+     */
+    private function get_user_name($user) {
+        $getter = "get_" . $this->_tuple_user;
+        return (is_object($user) and is_callable([$user, $getter])) ? (string) $user->$getter() : "";
     }
 
     /**
@@ -118,7 +133,7 @@ class messagerie {
                                     tags::tag("input", ["type" => "hidden", "name" => "messagerie_supp", "value" => "1"], false) .
                                     tags::tag("input", ["type" => "hidden", "name" => "id", "value" => (string) ((int) $value->get_id())], false) .
                                     tags::tag("button", ["type" => "submit", "class" => "btn btn-xs btn-danger btn_supp"], html_structures::glyphicon("remove", "Supprimer")));
-                    $data[] = [html_structures::time($value->get_heur(), $this->_time->date_us_to_fr($date[0]) . "<br />" . $date[1]), htmlspecialchars((string) $value->get_emet()->get_login(), ENT_QUOTES, "UTF-8"), nl2br(htmlspecialchars((string) $value->get_contenu(), ENT_QUOTES, "UTF-8")), $supp];
+                    $data[] = [html_structures::time($value->get_heur(), $this->_time->date_us_to_fr($date[0]) . "<br />" . $date[1]), htmlspecialchars($this->get_user_name($value->get_emet()), ENT_QUOTES, "UTF-8"), nl2br(htmlspecialchars((string) $value->get_contenu(), ENT_QUOTES, "UTF-8")), $supp];
                 }
             }
             js::datatable();
@@ -145,7 +160,7 @@ class messagerie {
         if ($msg) {
             foreach ($msg as $value) {
                 $date = explode(" ", $value->get_heur());
-                $data[] = [html_structures::time($value->get_heur(), $this->_time->date_us_to_fr($date[0]) . "<br />" . $date[1]), htmlspecialchars((string) $value->get_dest()->get_login(), ENT_QUOTES, "UTF-8"), nl2br(htmlspecialchars((string) $value->get_contenu(), ENT_QUOTES, "UTF-8"))];
+                $data[] = [html_structures::time($value->get_heur(), $this->_time->date_us_to_fr($date[0]) . "<br />" . $date[1]), htmlspecialchars($this->get_user_name($value->get_dest()), ENT_QUOTES, "UTF-8"), nl2br(htmlspecialchars((string) $value->get_contenu(), ENT_QUOTES, "UTF-8"))];
             }
         }
         js::datatable();

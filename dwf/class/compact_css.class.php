@@ -171,8 +171,8 @@ class compact_css extends singleton {
                     document.querySelector("head").appendChild(link);
                 }
             }
-            add_link_in_head("<?= ($files["css_f"] ? $files["css_f"] : ""); ?>");
-            add_link_in_head("<?= ($files["css_c"] ? $files["css_c"] : ""); ?>");
+            add_link_in_head(<?= js::secure_var($files["css_f"] ? $files["css_f"] : ""); ?>);
+            add_link_in_head(<?= js::secure_var($files["css_c"] ? $files["css_c"] : ""); ?>);
         </script>
         <?php
         $this->clear($files);

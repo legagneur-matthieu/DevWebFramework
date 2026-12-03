@@ -285,7 +285,7 @@ class html_structures {
      */
     public static function link_in_body($href) {
         export_dwf::add_files([realpath($href)]);
-        return '<script nonce="'.csp::get_nonce().'">$("head").append(\'<link rel="stylesheet" href="' . $href . '" />\');</script>';
+        return '<script nonce="' . csp::get_nonce() . '">$("head").append($("<link>", {rel: "stylesheet", href: ' . js::secure_var($href) . '}));</script>';
     }
 
     /**

@@ -174,13 +174,13 @@ class graphique {
         ?>
         <script type="text/javascript" nonce="<?= csp::get_nonce() ?>">
             $(document).ready(function () {
-                $.plot("#<?= $this->_id; ?>", <?= json_encode($data) ?>, <?= json_encode($option) ?>);
-                $("<div id='<?= $this->_id ?>_tooltip'></div>").css({position: "absolute", display: "none", border: "1px solid black", padding: "2px", "background-color": "white", opacity: 0.85}).appendTo("body");
-                $("#<?= $this->_id ?>").bind("plothover", function (event, pos, item) {
+                $.plot(<?= js::secure_var("#" . $this->_id); ?>, <?= js::secure_var($data) ?>, <?= js::secure_var($option) ?>);
+                $("<div></div>").attr("id", <?= js::secure_var($this->_id . "_tooltip"); ?>).css({position: "absolute", display: "none", border: "1px solid black", padding: "2px", "background-color": "white", opacity: 0.85}).appendTo("body");
+                $(<?= js::secure_var("#" . $this->_id); ?>).bind("plothover", function (event, pos, item) {
                     if (item) {
-                        $("#<?= $this->_id ?>_tooltip").html("x : " + item.datapoint[0].toFixed(2) + ", y : " + item.datapoint[1].toFixed(2)).css({top: item.pageY + 5, left: item.pageX + 5}).fadeIn(200);
+                        $(<?= js::secure_var("#" . $this->_id . "_tooltip"); ?>).html("x : " + item.datapoint[0].toFixed(2) + ", y : " + item.datapoint[1].toFixed(2)).css({top: item.pageY + 5, left: item.pageX + 5}).fadeIn(200);
                     } else {
-                        $("#<?= $this->_id ?>_tooltip").hide();
+                        $(<?= js::secure_var("#" . $this->_id . "_tooltip"); ?>).hide();
                     }
                 });
             });
@@ -204,7 +204,7 @@ class graphique {
         ?>
         <script type="text/javascript" nonce="<?= csp::get_nonce() ?>">
             $(document).ready(function () {
-                $("#<?= $this->_id ?>").plot(<?= json_encode($data) ?>, {
+                $(<?= js::secure_var("#" . $this->_id); ?>).plot(<?= js::secure_var($data) ?>, {
                     series: {pie: {show: true, radius: 1, tilt: <?= ($tilted ? 0.5 : 1) ?>, label: {show: true, radius: 3 / 4, formatter: labelFormatter}}},
                     grid: {hoverable: true, clickable: true}
                 });
@@ -229,7 +229,7 @@ class graphique {
         ?>
         <script type="text/javascript" nonce="<?= csp::get_nonce() ?>">
             $(document).ready(function () {
-                $("#<?= $this->_id ?>").plot(<?= json_encode($data) ?>, {
+                $(<?= js::secure_var("#" . $this->_id); ?>).plot(<?= js::secure_var($data) ?>, {
                     series: {pie: {innerRadius: 0.5, show: true, radius: 1, tilt: <?= ($tilted ? 0.5 : 1) ?>, label: {show: true, radius: 3 / 4, formatter: labelFormatter}}},
                     grid: {hoverable: true, clickable: true}
                 });

@@ -96,10 +96,15 @@ class messagerie {
      * Vue de la boite de réception
      */
     public function get() {
-        if (isset($_GET["action"]) and isset($_GET["id"]) and $_GET["action"] == "supp") {
-            if (message::get_count("dest=:dest and id=:id", [":dest" => session::get_user_id(), ":id" => (int) $_GET["id"]]) != 0) {
-                $msg = message::get_from_id(((int) $_GET["id"]));
-                $msg->set_supp(1);
+        $form = new form();
+        $csrf = $form->csrf_token();
+        if (isset($_POST["messagerie_supp"]) and isset($_POST["id"])) {
+            if ($form->csrf_check()) {
+                $id = (int) $_POST["id"];
+                if (message::get_count("dest=:dest and id=:id", [":dest" => session::get_user_id(), ":id" => $id]) != 0) {
+                    $msg = message::get_from_id($id);
+                    $msg->set_supp(1);
+                }
             }
             js::redir("index.php?page={$_GET["page"]}&action=get");
         } else {
@@ -108,7 +113,12 @@ class messagerie {
             if ($msg) {
                 foreach ($msg as $value) {
                     $date = explode(" ", $value->get_heur());
-                    $data[] = [html_structures::time($value->get_heur(), $this->_time->date_us_to_fr($date[0]) . "<br />" . $date[1]), htmlspecialchars((string) $value->get_emet()->get_login(), ENT_QUOTES, "UTF-8"), nl2br(htmlspecialchars((string) $value->get_contenu(), ENT_QUOTES, "UTF-8")), html_structures::a_link("index.php?page=" . $_GET["page"] . "&action=get&action=supp&id=" . $value->get_id(), html_structures::glyphicon("remove", "Supprimer"), "btn btn-xs btn-danger btn_supp")];
+                    $supp = tags::tag("form", ["class" => "form-inline d-inline", "method" => "post", "action" => "#"],
+                                    $csrf .
+                                    tags::tag("input", ["type" => "hidden", "name" => "messagerie_supp", "value" => "1"], false) .
+                                    tags::tag("input", ["type" => "hidden", "name" => "id", "value" => (string) ((int) $value->get_id())], false) .
+                                    tags::tag("button", ["type" => "submit", "class" => "btn btn-xs btn-danger btn_supp"], html_structures::glyphicon("remove", "Supprimer")));
+                    $data[] = [html_structures::time($value->get_heur(), $this->_time->date_us_to_fr($date[0]) . "<br />" . $date[1]), htmlspecialchars((string) $value->get_emet()->get_login(), ENT_QUOTES, "UTF-8"), nl2br(htmlspecialchars((string) $value->get_contenu(), ENT_QUOTES, "UTF-8")), $supp];
                 }
             }
             js::datatable();

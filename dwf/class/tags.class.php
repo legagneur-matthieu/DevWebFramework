@@ -38,7 +38,7 @@ class tags {
     }
 
     /**
-     * Créé une balise 
+     * Créé une balise sécurisé
      * @param string $tag Nom de la balise
      * @param array $attr Liste des attributs de la balise
      * @param string|\tags $content Contenu de la balise (false = balise auto fermante)
@@ -47,10 +47,48 @@ class tags {
     public static function tag($tag, $attr = [], $content = false) {
         $str = "<{$tag}";
         foreach ($attr as $key => $value) {
-            $str .= " {$key}=\"{$value}\"";
+            $name = trim((string) $key);
+            if (preg_match('/^on[a-z]+$/i', $name) or (self::is_url_attr($name) and self::is_script_url($value))) {
+                continue;
+            }
+            $str .= " {$key}=\"" . htmlspecialchars((string) $value, ENT_QUOTES, "UTF-8", false) . "\"";
         }
         $str .= ($content !== false ? ">{$content}</{$tag}>" : "/>") . PHP_EOL;
         return $str;
+    }
+
+    /**
+     * Comme tag() mais le contenu est échappé (htmlspecialchars) : à utiliser pour du texte non fiable
+     * @param string $tag Nom de la balise
+     * @param array $attr Liste des attributs de la balise
+     * @param string|false $content Texte de la balise (false = balise auto fermante)
+     * @return string Balise HTML
+     */
+    public static function safe($tag, $attr = [], $content = false) {
+        if ($content !== false) {
+            $content = htmlspecialchars((string) $content, ENT_QUOTES, "UTF-8");
+        }
+        return self::tag($tag, $attr, $content);
+    }
+
+    /**
+     * Indique si l'attribut contient une URL (href, src, action, formaction, poster)
+     * @param string $name Nom de l'attribut
+     * @return boolean true si l'attribut contient une URL
+     */
+    private static function is_url_attr($name) {
+        return in_array(strtolower($name), ["href", "src", "action", "formaction", "poster"], true);
+    }
+
+    /**
+     * Indique si une URL utilise le protocole javascript: ou vbscript: (espaces et caractères de contrôle ignorés)
+     * @param mixed $url Valeur de l'attribut
+     * @return boolean true si l'URL est dangereuse
+     */
+    private static function is_script_url($url) {
+        $url = trim(html_entity_decode((string) $url, ENT_QUOTES | ENT_HTML5, "UTF-8"));
+        $url = strtolower(preg_replace('/[\x00-\x20\x7f]+/', "", $url));
+        return str_starts_with($url, "javascript:") or str_starts_with($url, "vbscript:");
     }
 
     /**

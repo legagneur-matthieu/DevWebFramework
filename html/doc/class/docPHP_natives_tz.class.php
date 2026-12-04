@@ -43,6 +43,20 @@ class docPHP_natives_tz {
                 '?>'
         );
         ?>
+        <p>
+            tag() échappe les valeurs d'attributs, et retire les attributs on* ainsi que
+            les URL javascript: et vbscript: (href, src, action, formaction, poster).
+            Le contenu de tag() reste brut, ce qui permet d'imbriquer du HTML ou une balise script.
+            Pour du texte non fiable, utiliser <strong>tags::safe()</strong>, qui échappe aussi le contenu.
+        </p>
+        <?php
+        js::monaco_highlighter('<?php\n' .
+                '//safe() échappe le contenu (contrairement à tag())\n' .
+                'echo tags::safe("p", ["class"=>"alerte"], "<script>alert(1)</script>");\n' .
+                '//affiche : <p class="alerte">&lt;script&gt;alert(1)&lt;/script&gt;</p>\n' .
+                '?>'
+        );
+        ?>
         <p>Exemple :</p>
         <div class="row">
             <div class="col-sm-6">

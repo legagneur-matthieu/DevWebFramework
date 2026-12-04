@@ -36,11 +36,13 @@ class websocket_request {
      * Envoi un message au serveur websocket et attend une réponse
      * @param string $message Message
      * @param int $kb Nombre max de KB attendu depuis le serveur
-     * @return string Réponse du serveur websocket
+     * @param int $timeout Délai maximal d'attente de la réponse, en secondes
+     * @return string|false Réponse du serveur websocket, false si le délai est dépassé
      */
-    public function request($message, $kb = 1) {
+    public function request($message, $kb = 1, $timeout = 10) {
         $this->send($message);
-        return socket_read($this->_client->get_socket(), $kb * (1024 ** 2));
+        socket_set_option($this->_client->get_socket(), SOL_SOCKET, SO_RCVTIMEO, ["sec" => max(1, (int) $timeout), "usec" => 0]);
+        return @socket_read($this->_client->get_socket(), $kb * (1024 ** 2));
     }
 
     /**

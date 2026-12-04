@@ -8,6 +8,18 @@
 class websocket_server {
 
     /**
+     * Délai (en secondes) laissé à un nouveau client pour envoyer son premier message
+     * @var int Délai en secondes
+     */
+    const HANDSHAKE_TIMEOUT = 2;
+
+    /**
+     * Taille maximale (en octets) d'une trame acceptée d'un navigateur
+     * @var int Taille maximale en octets
+     */
+    const MAX_FRAME = 8 * 1024 ** 2;
+
+    /**
      * Socket du serveur
      * @var Socket Socket du serveur
      */
@@ -45,7 +57,9 @@ class websocket_server {
             socket_select($socketlist, $null, $null, 0, 10);
             if (in_array(self::$server_socket->get_socket(), $socketlist)) {
                 $client = new websocket_client(socket_accept(self::$server_socket->get_socket()));
-                $message = socket_read($client->get_socket(), 1 * (1024 ** 2));
+                socket_set_option($client->get_socket(), SOL_SOCKET, SO_RCVTIMEO, ["sec" => self::HANDSHAKE_TIMEOUT, "usec" => 0]);
+                $message = (string) @socket_read($client->get_socket(), 1 * (1024 ** 2));
+                socket_set_option($client->get_socket(), SOL_SOCKET, SO_RCVTIMEO, ["sec" => 0, "usec" => 0]);
                 if (strpos($message, "Sec-WebSocket-Key:")) {
                     $res = "HTTP/1.1 101 Switching Protocols\r\n" .
                             "Upgrade: websocket\r\n" .
@@ -65,8 +79,8 @@ class websocket_server {
             foreach ($socketlist as $socket) {
                 $client = websocket_client::getClientFromSocket($socket);
                 if ($client->get_isBrowser()) {
-                    if (strlen(socket_recv($client->get_socket(), $message, 1 * (1024 ** 2), 0))) {
-                        $message = self::unseal($message);
+                    if (strlen(@socket_recv($client->get_socket(), $message, 1 * (1024 ** 2), 0))) {
+                        $message = self::unseal(self::complete_frame($client->get_socket(), (string) $message));
                         $this->exec($client, $message);
                         continue;
                     }
@@ -106,13 +120,13 @@ class websocket_server {
                         $client->write('{"auth":false,"message":"Empty token"}');
                     }
                 } else {
-                    if (file_exists("./{$action}.ws.php")) {
+                    if (preg_match("#^[A-Za-z_][A-Za-z0-9_]*$#", $action) and file_exists("./{$action}.ws.php")) {
                         self::log($client, $message["action"]);
                         new $action($client, $message);
                     } else {
                         $error = "Action not found : {$action}";
                         self::log($client, $error);
-                        $client->write("{\"error\":\"{$error}\"}");
+                        $client->write(json_encode(["error" => $error]));
                     }
                 }
             } else {
@@ -133,6 +147,50 @@ class websocket_server {
      */
     public static function log($client, $logtxt) {
         cli::write(date("Y-m-d H:i:s") . " -> " . ($client->get_isBrowser() ? "Browser" : "CLI") . " #{$client->get_id()} [{$client->get_ip()}] (User {$client->get_user()}) : {$logtxt}");
+    }
+
+    /**
+     * Complète une trame de navigateur reçue en plusieurs morceaux (délai maximal de 1 seconde)
+     *
+     * @param Socket $socket Socket du client
+     * @param string $message Début de la trame déjà reçu
+     * @return string Trame complète (ou ce qui a pu être reçu)
+     */
+    private static function complete_frame($socket, $message) {
+        $deadline = microtime(true) + 1;
+        while (($total = self::frame_length($message)) !== false and $total <= self::MAX_FRAME and strlen($message) < $total and microtime(true) < $deadline) {
+            $read = [$socket];
+            $null = null;
+            if (socket_select($read, $null, $null, 0, 100000) > 0) {
+                $part = "";
+                if (empty(@socket_recv($socket, $part, min($total - strlen($message), 1024 ** 2), 0))) {
+                    break;
+                }
+                $message .= $part;
+            }
+        }
+        return $message;
+    }
+
+    /**
+     * Calcule la taille totale d'une trame d'après son en-tête
+     *
+     * @param string $message Début de la trame
+     * @return int|false Taille totale en octets, false si l'en-tête est incomplet
+     */
+    private static function frame_length($message) {
+        if (!isset($message[1])) {
+            return false;
+        }
+        $length = ord($message[1]) & 127;
+        $mask = (ord($message[1]) & 128 ? 4 : 0);
+        if ($length == 126) {
+            return (strlen($message) < 4 ? false : 4 + $mask + unpack("n", substr($message, 2, 2))[1]);
+        }
+        if ($length == 127) {
+            return (strlen($message) < 10 ? false : 10 + $mask + unpack("J", substr($message, 2, 8))[1]);
+        }
+        return 2 + $mask + $length;
     }
 
     /**
@@ -177,7 +235,7 @@ class websocket_server {
         elseif ($length > 125 && $length < 65536)
             $header = pack('CCn', $b1, 126, $length);
         elseif ($length >= 65536)
-            $header = pack('CCNN', $b1, 127, $length);
+            $header = pack('CCJ', $b1, 127, $length);
         return $header . $message;
     }
 

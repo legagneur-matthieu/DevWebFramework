@@ -21,8 +21,8 @@ class websocket_client {
     private $_id;
 
     /**
-     * Socket
-     * @var Socket Socket
+     * Socket (null une fois le client fermé)
+     * @var Socket|null Socket
      */
     private $_socket;
 
@@ -68,7 +68,7 @@ class websocket_client {
 
     /**
      * Retourne le socket
-     * @return Socket Socket
+     * @return Socket|null Socket (null si le client est fermé)
      */
     public function get_socket() {
         return $this->_socket;
@@ -229,8 +229,7 @@ class websocket_client {
      * @param string $message Message
      */
     public function write($message) {
-        $message = ($this->get_isBrowser() ? websocket_server::seal($message) : $message);
-        @socket_write($this->get_socket(), $message, strlen($message));
+        self::writeTo($this, $message);
     }
 
     /**
@@ -240,27 +239,37 @@ class websocket_client {
      * @param string $message Message
      */
     public static function writeTo($client, $message) {
-        $message = ($client->get_isBrowser() ? websocket_server::seal($message) : $message);
-        @socket_write($client->get_socket(), $message, strlen($message));
+        if ($client->_socket instanceof Socket) {
+            $message = ($client->get_isBrowser() ? websocket_server::seal($message) : $message);
+            try {
+                @socket_write($client->_socket, $message, strlen($message));
+            } catch (Error $e) {
+                $client->_socket = null;
+            }
+        }
     }
 
     /**
-     * Décoonecte le client 
+     * Déconnecte le client (sans erreur s'il est déjà fermé)
      */
     public function close() {
-        @socket_shutdown($this->_socket);
-        @socket_close($this->_socket);
-        unset(self::$clients[$this->_id]);
+        self::disconnect($this);
     }
 
     /**
-     * Décoonecte un client
+     * Déconnecte un client (sans erreur s'il est déjà fermé)
      *  
      * @param websocket_client $client Client a déconnecter
      */
     public static function disconnect($client) {
-        @socket_shutdown($client->_socket);
-        @socket_close($client->_socket);
+        if ($client->_socket instanceof Socket) {
+            try {
+                @socket_shutdown($client->_socket);
+                @socket_close($client->_socket);
+            } catch (Error $e) {
+            }
+        }
+        $client->_socket = null;
         unset(self::$clients[$client->_id]);
     }
 }

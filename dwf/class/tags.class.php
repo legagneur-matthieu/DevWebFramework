@@ -38,7 +38,7 @@ class tags {
     }
 
     /**
-     * Créé une balise sécurisé
+     * Créé une balise sécurisée
      * @param string $tag Nom de la balise
      * @param array $attr Liste des attributs de la balise
      * @param string|\tags $content Contenu de la balise (false = balise auto fermante)

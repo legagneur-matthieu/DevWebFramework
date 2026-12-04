@@ -56,8 +56,8 @@ class modal {
             "id" => $id,
             "class" => $class,
             "data-titre" => htmlspecialchars($titre, ENT_QUOTES, "UTF-8"),
-            "data-data" => htmlspecialchars(base64_encode($data), ENT_QUOTES, "UTF-8"),
-            "title" => htmlspecialchars($title, ENT_QUOTES, "UTF-8"),
+            "data-data" => base64_encode($data),
+            "title" => $title,
         ], $a_text);
     }
 

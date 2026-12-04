@@ -30,7 +30,7 @@ class twemojiFlags {
             export_dwf::add_files([realpath("../commun/src/css/Twemoji")]);
             self::$_called = true;
         }
-        return tags::tag("span", ["class" => "TwemojiCountryFlags", "title" => htmlspecialchars($code, ENT_QUOTES, "UTF-8")],
+        return tags::tag("span", ["class" => "TwemojiCountryFlags", "title" => $code],
                         implode('', array_map(
                                         function ($letter) {
                                             return mb_chr(ord($letter) % 32 + 0x1F1E5);

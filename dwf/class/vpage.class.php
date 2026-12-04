@@ -36,7 +36,7 @@ class vpage {
             $content = html_sanitizer::clean($content);
             $key = application::hash("{$title}_{$content}");
             dwf_vpage::ajout(time() + $ttl, $key, $title, $content);
-            echo tags::tag("iframe", ["src" => "./services/index.php?service=s_vpage&key=" . urlencode($key), "id" => htmlspecialchars($title, ENT_QUOTES, "UTF-8"), "class" => "w-100"], "");
+            echo tags::tag("iframe", ["src" => "./services/index.php?service=s_vpage&key=" . urlencode($key), "id" => $title, "class" => "w-100"], "");
             ?>
             <script nonce="<?= csp::get_nonce() ?>">
                 $(<?= js::secure_var("#" . $title) ?>).on('load', function () {

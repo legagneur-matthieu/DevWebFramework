@@ -134,7 +134,7 @@ class file_explorer {
                 $a = tags::tag("a", ["href" => "#" . $id, "id" => $id], html_structures::glyphicon("folder-open", "Dossier") . " " . $safe) .
                         $this->explore($real);
             } else {
-                $href = htmlspecialchars($this->public_href($real), ENT_QUOTES, "UTF-8");
+                $href = $this->public_href($real);
                 $a = tags::tag("a", ["href" => $href, "target" => "_blank", "rel" => "noopener noreferrer"], html_structures::glyphicon("file", "Fichier") . " " . $safe);
             }
             $li .= tags::tag("li", [], $a);

@@ -397,10 +397,10 @@ class statistiques extends singleton {
                 date("Y-m-d H:i:s", $visite->get_timestamp()),
                 html_structures::a_link(application::get_url() . "view=user&user={$visite->get_user()->get_id()}",
                         twemojiFlags::get(self::h($visite->get_user()->get_country()->get_code())) .
-                        tags::tag("span", ["title" => "ISP : " . self::h($visite->get_user()->get_isp()->get_name())], self::h($visite->get_user()->get_ip())) .
+                        tags::tag("span", ["title" => "ISP : " . $visite->get_user()->get_isp()->get_name()], self::h($visite->get_user()->get_ip())) .
                         " (" . self::h($visite->get_user()->get_browser()->get_agent()) . ")"
                 ),
-                html_structures::a_link(self::h($visite->get_page()->get_url()), self::h($visite->get_page()->get_title()), "", "", true)
+                html_structures::a_link($visite->get_page()->get_url(), self::h($visite->get_page()->get_title()), "", "", true)
             ];
         }
         foreach (["isp", "pays", "browser", "page"] as $key) {
@@ -432,7 +432,7 @@ class statistiques extends singleton {
                 $page = stat_page::get_from_id($id);
                 $data[] = [
                     $i++,
-                    html_structures::a_link(self::h($page->get_url()), self::h($page->get_title()), "", self::h($this->get_params($page->get_url())), true),
+                    html_structures::a_link($page->get_url(), self::h($page->get_title()), "", $this->get_params($page->get_url()), true),
                     $nb,
                     number_format($nb / $sum * 100, 2)
                 ];
@@ -549,7 +549,7 @@ class statistiques extends singleton {
             foreach ($visites as $visite) {
                 $data[] = [
                     date("Y-m-d H:i:s", $visite->get_timestamp()),
-                    html_structures::a_link(self::h($visite->get_page()->get_url()), self::h($visite->get_page()->get_title()), "", "", true),
+                    html_structures::a_link($visite->get_page()->get_url(), self::h($visite->get_page()->get_title()), "", "", true),
                     self::h($this->get_params($visite->get_page()->get_url())),
                 ];
             }

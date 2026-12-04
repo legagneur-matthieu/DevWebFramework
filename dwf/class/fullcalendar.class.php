@@ -182,7 +182,7 @@ class fullcalendar {
         ]);
         $form = new form("", "../commun/printer.php", "post");
         $form->hidden("content", $key);
-        $form->submit("btn btn-secondary", htmlspecialchars($text, ENT_QUOTES));
+        $form->submit("btn btn-secondary", $text);
         return $form->render();
     }
 

@@ -52,7 +52,6 @@ class log_mail {
     /**
      * Cette classe permet de vous envoyer automatiquement un mail en cas de comportement anormal de votre application
      * 
-     * @param string $smtp adresse du serveur smtp
      * @param string $from email d'envoi
      * @param string $to email de réception
      */
@@ -61,7 +60,8 @@ class log_mail {
         $this->_from = $from;
         $this->_to = $to;
         $this->_msg = "";
-        $this->_ip_client = $_SERVER['REMOTE_ADDR'];
+        $this->_subject = "Log DWF " . date("Y-m-d H:i:s");
+        $this->_ip_client = (isset($_SERVER["REMOTE_ADDR"]) ? $_SERVER["REMOTE_ADDR"] : "CLI");
     }
 
     /**
@@ -103,11 +103,15 @@ class log_mail {
     }
 
     /**
-     * Destructeur : envoie le mail s'il n'est pas vide
+     * Destructeur : envoie le mail s'il n'est pas vide (un échec d'envoi est écrit dans error_log)
      */
     public function __destruct() {
-        if ($this->_msg != "") {
-            $this->_mail->send($this->_from, $this->_to, $this->_subject, $this->_msg);
+        if (!empty($this->_msg)) {
+            try {
+                $this->_mail->send($this->_from, "log_mail", $this->_to, $this->_subject, $this->_msg);
+            } catch (Throwable $e) {
+                error_log("log_mail : envoi impossible (" . $e->getMessage() . ")");
+            }
         }
     }
 

@@ -573,7 +573,7 @@ class docPHP_natives_tz {
         ?>
         <p>Le retour est une de ces possibilités :</p>
         <?php
-        js::monaco_highlighter('{"auth":false,"message":"Token empty"}\n' .
+        js::monaco_highlighter('{"auth":false,"message":"Empty token"}\n' .
                 '{"auth":false,"message":"Invalid token"}\n' .
                 '{"auth":false,"message":"Token conflict"}\n' .
                 '{"auth":true,"message":"OK"}');
@@ -613,7 +613,7 @@ class docPHP_natives_tz {
                 . '$wr = new websocket_request($host = "127.0.0.1", $port = 9000);\n'
                 . '//envoie un message sans attendre de réponse\n'
                 . '$wr->send("message");\n'
-                . '//envoie un message en attendant une réponse\n'
+                . '//envoie un message en attendant une réponse (10 secondes par défaut, 3e paramètre pour changer, false si le délai est dépassé)\n'
                 . '$reponse = $wr->request("message");\n'
                 . '//Ferme la connexion\n'
                 . '$wr->close();\n'

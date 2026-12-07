@@ -529,7 +529,8 @@ class docPHP_natives_tz {
         js::monaco_highlighter(''
                 . '    var socket = null;\n'
                 . '    (function start_websocket() {\n'
-                . '        socket = new WebSocket("ws://localhost:9000/");\n'
+                . '        //websocket_server::url() donne ws:// ou wss:// selon config::$_WS_ssl\n'
+                . '        socket = new WebSocket("<?= websocket_server::url() ?>");\n'
                 . '        socket.addEventListener("open", function (e) {\n'
                 . '            //cette ligne permet d\'authentifier un utilisateur qui serait authentifié sur l\'aplication\n'
                 . '            socket.send(\'{"action": "auth", "token": "<?= websocket_server::auth() ?>"}\');\n'
@@ -559,8 +560,21 @@ class docPHP_natives_tz {
                 . '    })();\n');
         ?>
         <p>
-            ATTENTION ! Actuellement DWF ne gère pas le tunnel de chiffrement (SSL/TLS), <br />
-            c'est à vous de le mettre en place via le système de proxy de votre serveur web.
+            <strong>SSL/TLS (wss://)</strong> <br />
+            Pour chiffrer les échanges, il suffit de mettre <strong>config::$_WS_ssl = true;</strong> dans la configuration. <br />
+            Le serveur websocket et websocket_request passent alors automatiquement en TLS, sans autre modification du code. <br />
+            Côté JavaScript, utilisez websocket_server::url() qui renvoie ws:// ou wss:// selon la configuration. <br />
+            Le certificat utilisé est recherché dans cet ordre :
+        </p>
+        <ol>
+            <li>le certificat et la clé indiqués dans config::$_WS_ssl_cert et config::$_WS_ssl_key (facultatifs, null par défaut) ;</li>
+            <li>sinon, le certificat Let's Encrypt du serveur, s'il est lisible ;</li>
+            <li>sinon, un certificat auto-signé généré automatiquement au premier lancement dans dwf/ssl.</li>
+        </ol>
+        <p>
+            Attention : les navigateurs refusent les certificats auto-signés. <br />
+            Le certificat auto-signé ne sert donc qu'aux clients CLI et aux tests en local, en production il faut un vrai certificat (par exemple celui de Let's Encrypt). <br />
+            Le dossier dwf/ssl contient une clé privée : il ne doit jamais être commité ni partagé.
         </p>
         <p>
             Les websockets de DWF fonctionnent avec l'envoi et la réception de chaînes JSON. <br />

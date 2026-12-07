@@ -34,6 +34,8 @@ class config {
     public static $_WS_host = "{{WS_HOST}}";
     public static $_WS_port = "{{WS_PORT}}";
     public static $_WS_ssl = false;
+    public static $_WS_ssl_cert = null;
+    public static $_WS_ssl_key = null;
     /* Data */
     public static $_title = "{{TITLE}}";
     public static $_favicon = "";

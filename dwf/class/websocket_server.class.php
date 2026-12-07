@@ -8,7 +8,7 @@
 class websocket_server {
 
     /**
-     * Délai (en secondes) laissé à un nouveau client pour envoyer sa requête de poignée de main
+     * Délai (en secondes) laissé à un nouveau client pour finir sa poignée de main (TLS et HTTP Upgrade)
      * @var int Délai en secondes
      */
     const HANDSHAKE_TIMEOUT = 2;
@@ -32,22 +32,55 @@ class websocket_server {
     const GUID = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11";
 
     /**
+     * Réponse HTTP envoyée quand la poignée de main est refusée
+     * @var string Réponse HTTP
+     */
+    const BAD_REQUEST = "HTTP/1.1 400 Bad Request\r\nConnection: close\r\nSec-WebSocket-Version: 13\r\nContent-Length: 0\r\n\r\n";
+
+    /**
      * Socket du serveur
-     * @var Socket Socket du serveur
+     * @var websocket_client|false Client « server » portant le flux d'écoute
      */
     public static $server_socket = false;
+
+    /**
+     * Dossier du certificat auto-signé généré (hors racine web)
+     * @var string Dossier
+     */
+    public static $ssl_dir = __DIR__ . "/../ssl";
+
+    /**
+     * Dossier des certificats Let's Encrypt
+     * @var string Dossier
+     */
+    public static $letsencrypt_dir = "/etc/letsencrypt/live";
+
+    /**
+     * Connexions en cours de poignée de main (TLS puis HTTP Upgrade)
+     * @var array [id => ["client" => websocket_client, "deadline" => float, "tls" => boolean]]
+     */
+    private $_pending = [];
+
+    /**
+     * Clients dont le flux peut contenir des données déjà reçues (lecture limitée par tour)
+     * @var websocket_client[] Clients à relire
+     */
+    private $_again = [];
 
     /**
      * Cette classe permet de lancer un websocket (serveur)
      * 
      * @param int $port Port du serveur (9000 par defaut)
      * @param int $host Host du serveur (0.0.0.0 par defaut)
+     * @param boolean|null $ssl TLS (wss), null pour config::$_WS_ssl
      */
-    public function __construct($port = 9000, $host = "0.0.0.0") {
-        if (!@socket_connect($tmpsocket = socket_create(AF_INET, SOCK_STREAM, SOL_TCP), $host, $port)) {
-            $this->start($port, $host);
-        } else {
+    public function __construct($port = 9000, $host = "0.0.0.0", $ssl = null) {
+        $probe = @stream_socket_client("tcp://" . self::address($host, $port), $errno, $errstr, 1);
+        if ($probe) {
+            fclose($probe);
             cli::write("WS Server alredy online !\n");
+        } else {
+            $this->start($port, $host, ($ssl === null ? self::ssl_enabled() : (bool) $ssl));
         }
     }
 
@@ -56,68 +89,199 @@ class websocket_server {
      * 
      * @param int $port Port du serveur (9000 par defaut)
      * @param int $host Host du serveur (0.0.0.0 par defaut)
+     * @param boolean $ssl TLS (wss)
      */
-    private function start($port = 9000, $host = "0.0.0.0") {
-        self::$server_socket = new websocket_client(socket_create(AF_INET, SOCK_STREAM, SOL_TCP));
-        self::$server_socket->set_user("server");
-        socket_set_option(self::$server_socket->get_socket(), SOL_SOCKET, SO_REUSEADDR, 1);
-        socket_bind(self::$server_socket->get_socket(), $host, $port);
-        socket_listen(self::$server_socket->get_socket());
-        cli::write(date("Y-m-d H:i:s") . " -> WS Server online !");
-        while (true) {
-            $socketlist = websocket_client::get_sockets_list();
-            socket_select($socketlist, $null, $null, 0, 10);
-            if (in_array(self::$server_socket->get_socket(), $socketlist)) {
-                $client = new websocket_client(socket_accept(self::$server_socket->get_socket()));
-                if ($this->handshake($client)) {
-                    self::log($client, "Connected.");
-                } else {
-                    self::log($client, "Handshake refused.");
-                    $client->close();
-                }
-                unset($socketlist[array_search(self::$server_socket->get_socket(), $socketlist)]);
+    private function start($port, $host, $ssl) {
+        $options = ["socket" => ["so_reuseaddr" => true, "backlog" => 128]];
+        if ($ssl) {
+            $files = self::ssl_files(true);
+            if ($files === false) {
+                cli::write(date("Y-m-d H:i:s") . " -> WS Server : certificat SSL introuvable ou illisible !");
+                return;
             }
-            foreach ($socketlist as $socket) {
-                $client = websocket_client::getClientFromSocket($socket);
-                if ($client === false) {
-                    continue;
+            $options["ssl"] = [
+                "local_cert" => $files["cert"],
+                "local_pk" => $files["key"],
+                "verify_peer" => false,
+                "disable_compression" => true,
+                "crypto_method" => STREAM_CRYPTO_METHOD_TLSv1_2_SERVER | STREAM_CRYPTO_METHOD_TLSv1_3_SERVER,
+            ];
+        }
+        $listen = @stream_socket_server("tcp://" . self::address($host, $port), $errno, $errstr, STREAM_SERVER_BIND | STREAM_SERVER_LISTEN, stream_context_create($options));
+        if (!$listen) {
+            cli::write(date("Y-m-d H:i:s") . " -> WS Server : {$errstr}");
+            return;
+        }
+        stream_set_blocking($listen, false);
+        self::$server_socket = new websocket_client($listen);
+        self::$server_socket->set_user("server");
+        cli::write(date("Y-m-d H:i:s") . " -> WS Server online !" . ($ssl ? " (SSL)" : ""));
+        while (true) {
+            $read = websocket_client::get_sockets_list();
+            foreach ($this->_pending as $p) {
+                $read[] = $p["client"]->get_socket();
+            }
+            $read = array_filter($read, "is_resource");
+            $null = null;
+            $wait = (empty($this->_again) ? 200000 : 0);
+            if (@stream_select($read, $null, $null, 0, $wait) === false) {
+                usleep(10000);
+                continue;
+            }
+            foreach ($read as $socket) {
+                if ($socket === $listen) {
+                    $this->accept($listen, $ssl);
+                } elseif (isset($this->_pending[(int) $socket])) {
+                    $this->step_handshake((int) $socket);
+                } else {
+                    $client = websocket_client::getClientFromSocket($socket);
+                    if ($client !== false) {
+                        $this->receive($client);
+                    }
                 }
-                $received = @socket_recv($client->get_socket(), $data, 256 * 1024, 0);
-                if (empty($received)) {
-                    self::log($client, "Disconnected.");
-                    $client->close();
-                    continue;
+            }
+            foreach ($this->_again as $id => $client) {
+                unset($this->_again[$id]);
+                if (is_resource($client->get_socket()) and !in_array($client->get_socket(), $read, true)) {
+                    $this->receive($client);
                 }
-                $client->append_buffer($data);
-                $this->read_frames($client);
+            }
+            $now = microtime(true);
+            foreach ($this->_pending as $id => $p) {
+                if ($now > $p["deadline"]) {
+                    self::log($p["client"], "Handshake timeout.");
+                    $this->drop_pending($id);
+                }
             }
         }
-        self::$server_socket->close();
     }
 
     /**
-     * Fait la poignée de main HTTP Upgrade (RFC 6455) avec un nouveau client
+     * Accepte une connexion entrante, sans bloquer (la poignée de main se fait ensuite par étapes)
+     * @param resource $listen Flux d'écoute
+     * @param boolean $ssl TLS (wss)
+     */
+    private function accept($listen, $ssl) {
+        $socket = @stream_socket_accept($listen, 0);
+        if (!$socket) {
+            return;
+        }
+        stream_set_blocking($socket, false);
+        $client = new websocket_client($socket);
+        unset(websocket_client::$clients[$client->get_id()]);
+        $this->_pending[$client->get_id()] = ["client" => $client, "deadline" => microtime(true) + self::HANDSHAKE_TIMEOUT, "tls" => !$ssl];
+        $this->step_handshake($client->get_id());
+    }
+
+    /**
+     * Avance la poignée de main d'une connexion : TLS (si wss) puis requête HTTP Upgrade
+     * @param int $id ID du client en attente
+     */
+    private function step_handshake($id) {
+        $client = $this->_pending[$id]["client"];
+        $socket = $client->get_socket();
+        if (!$this->_pending[$id]["tls"]) {
+            $done = @stream_socket_enable_crypto($socket, true, STREAM_CRYPTO_METHOD_TLSv1_2_SERVER | STREAM_CRYPTO_METHOD_TLSv1_3_SERVER);
+            if ($done === 0) {
+                return;
+            }
+            if ($done !== true) {
+                self::log($client, "TLS handshake failed.");
+                $this->drop_pending($id);
+                return;
+            }
+            $this->_pending[$id]["tls"] = true;
+        }
+        $chunk = @fread($socket, 16384);
+        if (($chunk === false or $chunk === "") and (!is_resource($socket) or feof($socket))) {
+            $this->drop_pending($id);
+            return;
+        }
+        $client->append_buffer((string) $chunk);
+        $request = $client->get_buffer();
+        if (strlen($request) >= 4 and !str_starts_with($request, "GET ")) {
+            $this->refuse($id);
+            return;
+        }
+        if (!str_contains($request, "\r\n\r\n")) {
+            if (strlen($request) > 16384) {
+                $this->refuse($id);
+            }
+            return;
+        }
+        list($head, $rest) = explode("\r\n\r\n", $request, 2);
+        $client->set_buffer("");
+        unset($this->_pending[$id]);
+        if ($this->handshake($client, $head)) {
+            websocket_client::$clients[$id] = $client;
+            self::log($client, "Connected.");
+            $this->_again[$id] = $client;
+            if ($rest !== "") {
+                $client->append_buffer($rest);
+                $this->read_frames($client);
+            }
+        } else {
+            self::log($client, "Handshake refused.");
+            $client->close();
+        }
+    }
+
+    /**
+     * Refuse une connexion en attente (réponse 400) et la ferme
+     * @param int $id ID du client en attente
+     */
+    private function refuse($id) {
+        $client = $this->_pending[$id]["client"];
+        unset($this->_pending[$id]);
+        websocket_client::send_raw($client, self::BAD_REQUEST);
+        self::log($client, "Handshake refused.");
+        $client->close();
+    }
+
+    /**
+     * Ferme une connexion en attente sans réponse
+     * @param int $id ID du client en attente
+     */
+    private function drop_pending($id) {
+        $client = $this->_pending[$id]["client"];
+        unset($this->_pending[$id]);
+        $client->close();
+    }
+
+    /**
+     * Lit les données disponibles d'un client ouvert (limité à 1 Mo par tour pour rester équitable)
+     * @param websocket_client $client Le client
+     */
+    private function receive($client) {
+        $socket = $client->get_socket();
+        $total = 0;
+        while (is_resource($socket) and $total < 1024 ** 2) {
+            $data = @fread($socket, 256 * 1024);
+            if ($data === false or $data === "") {
+                if (!is_resource($socket) or feof($socket)) {
+                    self::log($client, "Disconnected.");
+                    $client->close();
+                    return;
+                }
+                break;
+            }
+            $total += strlen($data);
+            $client->append_buffer($data);
+        }
+        if ($total >= 1024 ** 2) {
+            $this->_again[$client->get_id()] = $client;
+        }
+        $this->read_frames($client);
+    }
+
+    /**
+     * Valide la requête HTTP Upgrade (RFC 6455) et répond 101, ou 400
      * 
      * @param websocket_client $client Le client
+     * @param string $request En-têtes de la requête (sans la ligne vide finale)
      * @return boolean true si la poignée de main est valide (réponse 101 envoyée), sinon false (réponse 400 envoyée)
      */
-    private function handshake($client) {
-        $socket = $client->get_socket();
-        socket_set_option($socket, SOL_SOCKET, SO_RCVTIMEO, ["sec" => self::HANDSHAKE_TIMEOUT, "usec" => 0]);
-        socket_set_option($socket, SOL_SOCKET, SO_SNDTIMEO, ["sec" => self::SEND_TIMEOUT, "usec" => 0]);
-        $request = "";
-        $deadline = microtime(true) + self::HANDSHAKE_TIMEOUT;
-        while (!str_contains($request, "\r\n\r\n") and strlen($request) < 16384 and microtime(true) < $deadline) {
-            $part = @socket_read($socket, 4096);
-            if ($part === false or $part === "") {
-                break;
-            }
-            $request .= $part;
-            if (strlen($request) >= 4 and !str_starts_with($request, "GET ")) {
-                break;
-            }
-        }
-        socket_set_option($socket, SOL_SOCKET, SO_RCVTIMEO, ["sec" => 0, "usec" => 0]);
+    private function handshake($client, $request) {
         $headers = [];
         foreach (explode("\r\n", $request) as $line) {
             if (str_contains($line, ":")) {
@@ -126,7 +290,7 @@ class websocket_server {
             }
         }
         $key = (isset($headers["sec-websocket-key"]) ? $headers["sec-websocket-key"] : "");
-        if (str_starts_with($request, "GET ") and str_contains($request, "\r\n\r\n") and isset($headers["upgrade"]) and strtolower($headers["upgrade"]) === "websocket" and isset($headers["connection"]) and str_contains(strtolower($headers["connection"]), "upgrade") and isset($headers["sec-websocket-version"]) and $headers["sec-websocket-version"] === "13" and preg_match("#^[A-Za-z0-9+/]{22}==$#", $key)) {
+        if (str_starts_with($request, "GET ") and isset($headers["upgrade"]) and strtolower($headers["upgrade"]) === "websocket" and isset($headers["connection"]) and str_contains(strtolower($headers["connection"]), "upgrade") and isset($headers["sec-websocket-version"]) and $headers["sec-websocket-version"] === "13" and preg_match("#^[A-Za-z0-9+/]{22}==$#", $key)) {
             $client->set_isBrowser($this->browser_hint($headers));
             return websocket_client::send_raw($client, "HTTP/1.1 101 Switching Protocols\r\n" .
                             "Upgrade: websocket\r\n" .
@@ -134,8 +298,140 @@ class websocket_server {
                             "Sec-WebSocket-Accept: " . base64_encode(sha1($key . self::GUID, true)) .
                             "\r\n\r\n");
         }
-        websocket_client::send_raw($client, "HTTP/1.1 400 Bad Request\r\nConnection: close\r\nSec-WebSocket-Version: 13\r\nContent-Length: 0\r\n\r\n");
+        websocket_client::send_raw($client, self::BAD_REQUEST);
         return false;
+    }
+
+    /**
+     * Formate une adresse host:port (crochets pour IPv6)
+     * @param string $host Host
+     * @param int $port Port
+     * @return string Adresse
+     */
+    private static function address($host, $port) {
+        return (str_contains($host, ":") ? "[{$host}]" : $host) . ":" . (int) $port;
+    }
+
+    /**
+     * Lit une propriété de la config du projet (null si absente)
+     * @param string $name Nom de la propriété
+     * @return mixed Valeur
+     */
+    private static function config($name) {
+        return ((class_exists("config") and property_exists("config", $name)) ? config::$$name : null);
+    }
+
+    /**
+     * Indique si le websocket du projet est en SSL/TLS (config::$_WS_ssl)
+     * @return boolean true si wss
+     */
+    public static function ssl_enabled() {
+        return !empty(self::config("_WS_ssl"));
+    }
+
+    /**
+     * Retourne l'URL du websocket du projet pour le JS (wss:// si config::$_WS_ssl, sinon ws://)
+     * @param string|null $host Host (null : host de la requête HTTP, sinon config::$_WS_host, sinon localhost)
+     * @return string URL, exemple : wss://exemple.fr:9000/
+     */
+    public static function url($host = null) {
+        if (empty($host) and !empty($_SERVER["HTTP_HOST"])) {
+            $host = preg_replace("#:\d+$#", "", $_SERVER["HTTP_HOST"]);
+        }
+        if (empty($host)) {
+            $host = (string) self::config("_WS_host");
+        }
+        if (empty($host) or in_array($host, ["0.0.0.0", "::"], true)) {
+            $host = "localhost";
+        }
+        $port = (int) (self::config("_WS_port") ?? 9000);
+        return (self::ssl_enabled() ? "wss" : "ws") . "://" . self::address(trim($host, "[]"), $port ?: 9000) . "/";
+    }
+
+    /**
+     * Cherche le certificat du serveur : config::$_WS_ssl_cert / $_WS_ssl_key, puis Let's Encrypt, puis certificat auto-signé (généré si demandé)
+     * @param boolean $generate Générer le certificat auto-signé s'il n'existe pas
+     * @return array|false ["cert" => chemin, "key" => chemin, "self_signed" => boolean] ou false
+     */
+    public static function ssl_files($generate = false) {
+        $cert = self::config("_WS_ssl_cert");
+        $key = self::config("_WS_ssl_key");
+        if (!empty($cert) and !empty($key)) {
+            return (is_readable($cert) and is_readable($key) ? ["cert" => $cert, "key" => $key, "self_signed" => self::is_self_signed($cert)] : false);
+        }
+        $le = self::letsencrypt();
+        if ($le !== false) {
+            return $le;
+        }
+        $cert = self::$ssl_dir . "/websocket.crt";
+        $key = self::$ssl_dir . "/websocket.key";
+        if (!is_readable($cert) and $generate) {
+            self::ssl_generate(self::$ssl_dir);
+        }
+        if (is_readable($cert) and ($generate ? is_readable($key) : true)) {
+            return ["cert" => $cert, "key" => $key, "self_signed" => true];
+        }
+        return false;
+    }
+
+    /**
+     * Cherche un certificat Let's Encrypt lisible, de préférence pour le host du projet ou de la machine
+     * @return array|false ["cert" => chemin, "key" => chemin, "self_signed" => false] ou false
+     */
+    private static function letsencrypt() {
+        $dirs = glob(self::$letsencrypt_dir . "/*", GLOB_ONLYDIR) ?: [];
+        $prefer = [(string) self::config("_WS_host"), (string) gethostname()];
+        usort($dirs, function ($a, $b) use ($prefer) {
+            return (int) in_array(basename($b), $prefer, true) - (int) in_array(basename($a), $prefer, true);
+        });
+        foreach ($dirs as $dir) {
+            if (is_readable("{$dir}/fullchain.pem") and is_readable("{$dir}/privkey.pem")) {
+                return ["cert" => "{$dir}/fullchain.pem", "key" => "{$dir}/privkey.pem", "self_signed" => false];
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Indique si un certificat est auto-signé (émetteur = sujet)
+     * @param string $cert Chemin du certificat
+     * @return boolean true si auto-signé
+     */
+    public static function is_self_signed($cert) {
+        $x509 = @openssl_x509_parse((string) @file_get_contents($cert));
+        return (is_array($x509) and $x509["issuer"] == $x509["subject"]);
+    }
+
+    /**
+     * Génère un certificat auto-signé (10 ans, localhost, 127.0.0.1, ::1 et nom de la machine) dans un dossier protégé.
+     * La clé privée est en 0600, le dossier contient un .htaccess « Deny from all ».
+     * @param string $dir Dossier de destination
+     * @return boolean true si le certificat est généré
+     */
+    public static function ssl_generate($dir) {
+        if (!is_dir($dir) and !@mkdir($dir, 0755, true)) {
+            return false;
+        }
+        @file_put_contents("{$dir}/.htaccess", "Deny from all\n");
+        $name = preg_replace("#[^A-Za-z0-9.-]#", "", (string) gethostname()) ?: "localhost";
+        $cnf = tempnam(sys_get_temp_dir(), "dwfws");
+        file_put_contents($cnf, "[req]\ndistinguished_name = dn\n[dn]\n[v3]\nsubjectAltName = DNS:localhost,DNS:{$name},IP:127.0.0.1,IP:::1\nbasicConstraints = CA:FALSE\nkeyUsage = digitalSignature, keyEncipherment\nextendedKeyUsage = serverAuth\n");
+        $conf = ["config" => $cnf, "digest_alg" => "sha256", "x509_extensions" => "v3", "private_key_type" => OPENSSL_KEYTYPE_RSA, "private_key_bits" => 2048];
+        $pkey = openssl_pkey_new($conf);
+        $csr = ($pkey ? openssl_csr_new(["commonName" => $name], $pkey, $conf) : false);
+        $x509 = ($csr ? openssl_csr_sign($csr, null, $pkey, 3650, $conf, random_int(1, PHP_INT_MAX)) : false);
+        $exported = ($x509 and openssl_x509_export($x509, $cert_pem) and openssl_pkey_export($pkey, $key_pem, null, $conf));
+        @unlink($cnf);
+        if (!$exported) {
+            return false;
+        }
+        $umask = umask(0077);
+        $ok = (file_put_contents("{$dir}/websocket.key.tmp", $key_pem) !== false and rename("{$dir}/websocket.key.tmp", "{$dir}/websocket.key"));
+        umask($umask);
+        @chmod("{$dir}/websocket.key", 0600);
+        $ok = ($ok and file_put_contents("{$dir}/websocket.crt.tmp", $cert_pem) !== false and rename("{$dir}/websocket.crt.tmp", "{$dir}/websocket.crt"));
+        @chmod("{$dir}/websocket.crt", 0644);
+        return $ok;
     }
 
     /**
@@ -167,7 +463,7 @@ class websocket_server {
      * @param websocket_client $client Le client
      */
     private function read_frames($client) {
-        while ($client->get_socket() instanceof Socket and strlen($buffer = $client->get_buffer()) >= 2) {
+        while (is_resource($client->get_socket()) and strlen($buffer = $client->get_buffer()) >= 2) {
             $fin = (ord($buffer[0]) & 0x80) !== 0;
             $rsv = ord($buffer[0]) & 0x70;
             $opcode = ord($buffer[0]) & 0x0f;

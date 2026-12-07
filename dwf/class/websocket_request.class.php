@@ -27,20 +27,46 @@ class websocket_request {
     private $_buffer = "";
 
     /**
-     * Cette classe parmet de lancer des requettes au websocket depuis le projet
+     * Cette classe parmet de lancer des requettes au websocket depuis le projet.
+     * En SSL, le certificat est vérifié. Sur localhost, un certificat auto-signé est accepté
+     * seulement s'il s'agit de celui du serveur (websocket_server::ssl_files()).
      * 
      * @param string $host IP du serveur
      * @param int $port Port du serveur
      * @param int $timeout Délai maximal de connexion et de poignée de main, en secondes
+     * @param boolean|null $ssl TLS (wss), null pour config::$_WS_ssl
      */
-    public function __construct($host = "127.0.0.1", $port = 9000, $timeout = 5) {
-        $socket = @stream_socket_client("tcp://{$host}:{$port}", $errno, $errstr, $timeout);
+    public function __construct($host = "127.0.0.1", $port = 9000, $timeout = 5, $ssl = null) {
+        $ssl = ($ssl === null ? websocket_server::ssl_enabled() : (bool) $ssl);
+        $address = (str_contains($host, ":") ? "[{$host}]" : $host) . ":" . (int) $port;
+        $socket = @stream_socket_client(($ssl ? "tls://" : "tcp://") . $address, $errno, $errstr, $timeout, STREAM_CLIENT_CONNECT, stream_context_create(["ssl" => self::ssl_options($host)]));
         if ($socket) {
             $this->_socket = $socket;
             if (!$this->handshake($host, $port, $timeout)) {
                 $this->abort();
             }
         }
+    }
+
+    /**
+     * Options TLS du client : vérification par les autorités du système, ou épinglage du certificat
+     * auto-signé du serveur quand le host est local
+     * @param string $host Host du serveur
+     * @return array Options du contexte ssl
+     */
+    private static function ssl_options($host) {
+        $options = ["verify_peer" => true, "verify_peer_name" => true, "allow_self_signed" => false, "peer_name" => trim($host, "[]"), "crypto_method" => STREAM_CRYPTO_METHOD_TLSv1_2_CLIENT | STREAM_CRYPTO_METHOD_TLSv1_3_CLIENT];
+        if (in_array(trim($host, "[]"), ["localhost", "127.0.0.1", "::1"], true)) {
+            $files = websocket_server::ssl_files(false);
+            if ($files !== false and $files["self_signed"]) {
+                $options["cafile"] = $files["cert"];
+                $options["verify_peer_name"] = false;
+            } elseif ($files !== false) {
+                $x509 = @openssl_x509_parse((string) @file_get_contents($files["cert"]));
+                $options["peer_name"] = (string) ($x509["subject"]["CN"] ?? $options["peer_name"]);
+            }
+        }
+        return $options;
     }
 
     /**

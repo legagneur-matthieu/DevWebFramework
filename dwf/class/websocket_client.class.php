@@ -21,8 +21,8 @@ class websocket_client {
     private $_id;
 
     /**
-     * Socket (null une fois le client fermé)
-     * @var Socket|null Socket
+     * Flux de la connexion (null une fois le client fermé)
+     * @var resource|null Flux
      */
     private $_socket;
 
@@ -62,14 +62,27 @@ class websocket_client {
      * Cette classe permet de gerer les clients connecté au serveur websocket
      * (cf webserver_server.class.php)
      * 
-     * @param Socket $socket Webocket
+     * @param resource $socket Flux de la connexion
      */
     public function __construct($socket) {
-        @socket_getpeername($socket, $ip);
-        $this->_id = (is_resource($socket) ? (int) $socket : spl_object_id($socket));
+        $this->_id = (int) $socket;
         $this->_socket = $socket;
-        $this->_ip = $ip;
+        $this->_ip = self::peer_ip($socket);
         self::$clients[$this->_id] = $this;
+    }
+
+    /**
+     * Retourne l'IP distante d'un flux (chaîne vide si inconnue)
+     * @param resource $socket Flux
+     * @return string IP
+     */
+    private static function peer_ip($socket) {
+        $name = (is_resource($socket) ? @stream_socket_get_name($socket, true) : false);
+        if (empty($name)) {
+            return "";
+        }
+        $ip = substr($name, 0, (int) strrpos($name, ":"));
+        return trim($ip, "[]");
     }
 
     /**
@@ -82,7 +95,7 @@ class websocket_client {
 
     /**
      * Retourne le socket
-     * @return Socket|null Socket (null si le client est fermé)
+     * @return resource|null Flux (null si le client est fermé)
      */
     public function get_socket() {
         return $this->_socket;
@@ -157,11 +170,11 @@ class websocket_client {
 
     /**
      * Definit le socket du client
-     * @param Socket $socket Websocket
+     * @param resource $socket Flux de la connexion
      */
-    public function set_socket(Socket $socket) {
+    public function set_socket($socket) {
         unset(self::$clients[$this->_id]);
-        $this->_id = (is_resource($socket) ? (int) $socket : spl_object_id($socket));
+        $this->_id = (int) $socket;
         $this->_socket = $socket;
         self::$clients[$this->_id] = $this;
     }
@@ -240,7 +253,7 @@ class websocket_client {
     /**
      * Retourne le client avec le socket specifié (false si non trouvé)
      * 
-     * @param Socket $socket Websocket
+     * @param resource $socket Flux
      * @return boolean|websocket_client le client
      */
     public static function getClientFromSocket($socket) {
@@ -302,29 +315,34 @@ class websocket_client {
 
     /**
      * Envoie des octets bruts à un client (poignée de main, trames de contrôle), en gérant les écritures partielles.
-     * Le client est déconnecté si l'écriture échoue ou dépasse le délai.
+     * Le client est déconnecté si l'écriture échoue ou dépasse le délai total de websocket_server::SEND_TIMEOUT secondes.
      *
      * @param websocket_client $client Le client destinataire
      * @param string $data Octets à envoyer
      * @return boolean true si tout a été envoyé
      */
     public static function send_raw($client, $data) {
+        if (!is_resource($client->_socket)) {
+            return false;
+        }
         $total = strlen($data);
         $sent = 0;
-        while ($sent < $total and $client->_socket instanceof Socket) {
-            $chunk = substr($data, $sent, 1024 ** 2);
-            try {
-                $written = @socket_write($client->_socket, $chunk, strlen($chunk));
-            } catch (Error $e) {
-                $written = false;
+        $deadline = microtime(true) + websocket_server::SEND_TIMEOUT;
+        stream_set_blocking($client->_socket, true);
+        while ($sent < $total) {
+            $remaining = $deadline - microtime(true);
+            if ($remaining > 0) {
+                stream_set_timeout($client->_socket, (int) $remaining, (int) (fmod($remaining, 1) * 1000000));
             }
+            $written = ($remaining > 0 ? @fwrite($client->_socket, substr($data, $sent, 1024 ** 2)) : false);
             if (empty($written)) {
                 self::disconnect($client);
                 return false;
             }
             $sent += $written;
         }
-        return $sent === $total;
+        stream_set_blocking($client->_socket, false);
+        return true;
     }
 
     /**
@@ -340,12 +358,9 @@ class websocket_client {
      * @param websocket_client $client Client a déconnecter
      */
     public static function disconnect($client) {
-        if ($client->_socket instanceof Socket) {
-            try {
-                @socket_shutdown($client->_socket);
-                @socket_close($client->_socket);
-            } catch (Error $e) {
-            }
+        if (is_resource($client->_socket)) {
+            @stream_socket_shutdown($client->_socket, STREAM_SHUT_RDWR);
+            @fclose($client->_socket);
         }
         $client->_socket = null;
         unset(self::$clients[$client->_id]);

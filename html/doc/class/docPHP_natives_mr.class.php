@@ -466,8 +466,9 @@ class docPHP_natives_mr {
 
     public static function reversoLib() {
         ?>
-        <p>Cette classe utilise l'API de Reverso pour corriger un texte et 
-            vous affiche les corrections à appliquer au texte grâce à la librairie finediff.</p>
+        <p>Cette classe corrige un texte via l'API publique LanguageTool (sans clé) et
+            affiche les corrections grâce à la librairie finediff. <br />
+            correctionText() retourne false si le texte dépasse 20 Ko ou si l'API est indisponible.</p>
         <?php
         js::monaco_highlighter('<?php\n'
                 . 'echo (new reversoLib())->correctionText("Un texte avec une grosse fote");'

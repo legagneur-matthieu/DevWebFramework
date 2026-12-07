@@ -606,15 +606,30 @@ class docPHP_natives_tz {
             Gardez en tête qu'un utilisateur peut avoir des connexions multiples (s'il ouvre plusieurs onglets par exemple).
         </p>
         <p>
-            La classe <strong>websocket_request</strong> permet de lancer des requêtes au serveur websocket depuis PHP
+            À la poignée de main, le serveur renseigne <strong>get_isBrowser()</strong> pour indiquer si le client semble être un navigateur. <br />
+            Un client <strong>websocket_request</strong> s'identifie avec l'en-tête <code>X-DWF-Client: cli</code> et n'est pas vu comme un navigateur. <br />
+            Sinon, la présence d'un en-tête Origin, ou un User-Agent typique de navigateur, sont des indices. <br />
+            Ce n'est qu'une indication, pas une mesure de sécurité : un client CLI peut imiter un navigateur. <br />
+            Le contrôle d'accès réel (par exemple n'autoriser que les utilisateurs authentifiés d'un navigateur) doit vérifier la session ou un jeton, par exemple avec l'action <code>auth</code>.
+        </p>
+        <p>
+            Le serveur parle le protocole WebSocket standard (RFC 6455) : poignée de main HTTP Upgrade, trames texte (messages jusqu'à 16 Mo, fragmentation gérée), ping/pong et fermeture. <br />
+            Un client qui ne fait pas la poignée de main (simple socket TCP) est refusé. Les messages binaires et les trames non masquées envoyées par un client sont refusés.
+        </p>
+        <p>
+            La classe <strong>websocket_request</strong> est un client WebSocket PHP (RFC 6455) qui permet de lancer des requêtes au serveur depuis PHP
         </p>
         <?php
         js::monaco_highlighter('<?php\n'
                 . '$wr = new websocket_request($host = "127.0.0.1", $port = 9000);\n'
+                . '//vérifie que la connexion et la poignée de main ont réussi\n'
+                . '$wr->is_connected();\n'
                 . '//envoie un message sans attendre de réponse\n'
                 . '$wr->send("message");\n'
-                . '//envoie un message en attendant une réponse (10 secondes par défaut, 3e paramètre pour changer, false si le délai est dépassé)\n'
-                . '$reponse = $wr->request("message");\n'
+                . '//attend le prochain message du serveur (10 secondes par défaut, false si le délai est dépassé ou si la connexion est fermée)\n'
+                . '$reponse = $wr->receive($timeout = 10);\n'
+                . '//envoie un message en attendant une réponse (taille maximale de la réponse en Mo, puis délai en secondes)\n'
+                . '$reponse = $wr->request("message", $max_mo = 16, $timeout = 10);\n'
                 . '//Ferme la connexion\n'
                 . '$wr->close();\n'
                 . '?>\n');

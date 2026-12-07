@@ -391,15 +391,14 @@ class docPHP_natives_tz {
 
     public static function w3c_validate() {
         ?>
-        <p>Inscrit les erreurs HTML du site dans le log. <br />
-            requiert que le sitemap soit actif, et que le site soit en ligne </p>
+        <p>
+            Vérifie qu'un HTML ou une URL publique respecte les normes W3C, via l'API Nu (sans clé). <br />
+            html() envoie le document en POST. url() demande au validateur d'aller chercher une page en ligne.
+        </p>
         <?php
         js::monaco_highlighter('<?php\n'
-                . '//vérifie si les pages du site sont conformes W3C\n'
-                . 'new w3c_validate();\n'
-                . '//Retourne le statut de la page passée en paramètre\n'
-                . '//(si la page est conforme W3C)\n'
-                . 'w3c_validate::validate_from_url($url);\n'
+                . '$ok = w3c_validate::html($html);\n'
+                . '$ok = w3c_validate::url($url);\n'
                 . '?>');
     }
 

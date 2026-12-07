@@ -39,10 +39,24 @@ class websocket_client {
     private $_ip;
 
     /**
-     * le client est un navigateur ou non
-     * @var boolean le client est un navigateur ou non
+     * Indique si le client semble être un navigateur (renseigné à la poignée de main).
+     * Ce n'est qu'une indication, pas une mesure de sécurité : un client CLI peut imiter un navigateur.
+     * Le contrôle d'accès réel doit vérifier la session ou un jeton.
+     * @var boolean true si le client semble être un navigateur
      */
     private $_isBrowser = false;
+
+    /**
+     * Octets reçus et pas encore décodés en trames
+     * @var string Octets reçus
+     */
+    private $_buffer = "";
+
+    /**
+     * Message en cours de réassemblage (trames fragmentées), null s'il n'y en a pas
+     * @var array|null ["opcode" => int, "data" => string]
+     */
+    private $_fragments = null;
 
     /**
      * Cette classe permet de gerer les clients connecté au serveur websocket
@@ -91,12 +105,54 @@ class websocket_client {
     }
 
     /**
-     * Retourne si le client est un navigateur ou non
-     * 
-     * @return boolean True su le client est un navigateur, sinon false
+     * Retourne si le client semble être un navigateur ou non.
+     * Indication seulement, pas une mesure de sécurité : un client CLI peut imiter un navigateur.
+     * Le contrôle d'accès réel doit vérifier la session ou un jeton.
+     *
+     * @return boolean True si le client semble être un navigateur, sinon false
      */
     public function get_isBrowser() {
         return $this->_isBrowser;
+    }
+
+    /**
+     * Retourne les octets reçus et pas encore décodés
+     * @return string Octets reçus
+     */
+    public function get_buffer() {
+        return $this->_buffer;
+    }
+
+    /**
+     * Ajoute des octets reçus au tampon de réception
+     * @param string $data Octets reçus
+     */
+    public function append_buffer($data) {
+        $this->_buffer .= $data;
+    }
+
+    /**
+     * Remplace le tampon de réception
+     * @param string $buffer Octets restants à décoder
+     */
+    public function set_buffer($buffer) {
+        $this->_buffer = $buffer;
+    }
+
+    /**
+     * Retourne le message fragmenté en cours de réassemblage
+     * @return array|null ["opcode" => int, "data" => string], null s'il n'y en a pas
+     */
+    public function get_fragments() {
+        return $this->_fragments;
+    }
+
+    /**
+     * Définit le message fragmenté en cours de réassemblage
+     * @param array|null $fragments ["opcode" => int, "data" => string], null pour l'effacer
+     */
+    public function set_fragments($fragments) {
+        $this->_fragments = $fragments;
     }
 
     /**
@@ -127,8 +183,10 @@ class websocket_client {
     }
 
     /**
-     * Defini si le client est un navigateur ou non (true/false)
-     * @param boolean $isBrowser le client est un navigateur ou non (true/false)
+     * Définit si le client semble être un navigateur ou non (true/false).
+     * Indication seulement, pas une mesure de sécurité : un client CLI peut imiter un navigateur.
+     * Le contrôle d'accès réel doit vérifier la session ou un jeton.
+     * @param boolean $isBrowser le client semble être un navigateur ou non (true/false)
      */
     public function set_isBrowser($isBrowser) {
         $this->_isBrowser = $isBrowser;
@@ -239,14 +297,34 @@ class websocket_client {
      * @param string $message Message
      */
     public static function writeTo($client, $message) {
-        if ($client->_socket instanceof Socket) {
-            $message = ($client->get_isBrowser() ? websocket_server::seal($message) : $message);
+        self::send_raw($client, websocket_server::seal($message));
+    }
+
+    /**
+     * Envoie des octets bruts à un client (poignée de main, trames de contrôle), en gérant les écritures partielles.
+     * Le client est déconnecté si l'écriture échoue ou dépasse le délai.
+     *
+     * @param websocket_client $client Le client destinataire
+     * @param string $data Octets à envoyer
+     * @return boolean true si tout a été envoyé
+     */
+    public static function send_raw($client, $data) {
+        $total = strlen($data);
+        $sent = 0;
+        while ($sent < $total and $client->_socket instanceof Socket) {
+            $chunk = substr($data, $sent, 1024 ** 2);
             try {
-                @socket_write($client->_socket, $message, strlen($message));
+                $written = @socket_write($client->_socket, $chunk, strlen($chunk));
             } catch (Error $e) {
-                $client->_socket = null;
+                $written = false;
             }
+            if (empty($written)) {
+                self::disconnect($client);
+                return false;
+            }
+            $sent += $written;
         }
+        return $sent === $total;
     }
 
     /**

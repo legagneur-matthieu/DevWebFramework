@@ -8,16 +8,28 @@
 class websocket_server {
 
     /**
-     * Délai (en secondes) laissé à un nouveau client pour envoyer son premier message
+     * Délai (en secondes) laissé à un nouveau client pour envoyer sa requête de poignée de main
      * @var int Délai en secondes
      */
     const HANDSHAKE_TIMEOUT = 2;
 
     /**
-     * Taille maximale (en octets) d'une trame acceptée d'un navigateur
+     * Délai (en secondes) maximal d'une écriture vers un client avant de le déconnecter
+     * @var int Délai en secondes
+     */
+    const SEND_TIMEOUT = 5;
+
+    /**
+     * Taille maximale (en octets) d'un message, trames fragmentées comprises
      * @var int Taille maximale en octets
      */
-    const MAX_FRAME = 8 * 1024 ** 2;
+    const MAX_MESSAGE = 16 * 1024 ** 2;
+
+    /**
+     * GUID de la RFC 6455 utilisé pour calculer Sec-WebSocket-Accept
+     * @var string GUID
+     */
+    const GUID = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11";
 
     /**
      * Socket du serveur
@@ -57,48 +69,205 @@ class websocket_server {
             socket_select($socketlist, $null, $null, 0, 10);
             if (in_array(self::$server_socket->get_socket(), $socketlist)) {
                 $client = new websocket_client(socket_accept(self::$server_socket->get_socket()));
-                socket_set_option($client->get_socket(), SOL_SOCKET, SO_RCVTIMEO, ["sec" => self::HANDSHAKE_TIMEOUT, "usec" => 0]);
-                $message = (string) @socket_read($client->get_socket(), 1 * (1024 ** 2));
-                socket_set_option($client->get_socket(), SOL_SOCKET, SO_RCVTIMEO, ["sec" => 0, "usec" => 0]);
-                if (strpos($message, "Sec-WebSocket-Key:")) {
-                    $res = "HTTP/1.1 101 Switching Protocols\r\n" .
-                            "Upgrade: websocket\r\n" .
-                            "Connection: Upgrade\r\n" .
-                            "Sec-WebSocket-Accept: " .
-                            base64_encode(sha1(trim(explode("\n", explode("Sec-WebSocket-Key: ", $message)[1])[0]) . "258EAFA5-E914-47DA-95CA-C5AB0DC85B11", true)) .
-                            "\r\n\r\n";
-                    $client->write($res);
-                    $client->set_isBrowser(true);
+                if ($this->handshake($client)) {
                     self::log($client, "Connected.");
                 } else {
-                    self::log($client, "Connected.");
-                    $this->exec($client, $message);
+                    self::log($client, "Handshake refused.");
+                    $client->close();
                 }
                 unset($socketlist[array_search(self::$server_socket->get_socket(), $socketlist)]);
             }
             foreach ($socketlist as $socket) {
                 $client = websocket_client::getClientFromSocket($socket);
-                if ($client->get_isBrowser()) {
-                    if (strlen(@socket_recv($client->get_socket(), $message, 1 * (1024 ** 2), 0))) {
-                        $message = self::unseal(self::complete_frame($client->get_socket(), (string) $message));
-                        $this->exec($client, $message);
-                        continue;
-                    }
-                    if (@socket_read($client->get_socket(), 1024, PHP_NORMAL_READ) === false) {
-                        self::log($client, "Disconnected.");
-                        $client->close();
-                    }
-                } else {
-                    if (strlen($message = @socket_read($client->get_socket(), 1 * (1024 ** 2)))) {
-                        $this->exec($client, $message);
-                    } else {
-                        self::log($client, "Disconnected.");
-                        $client->close();
-                    }
+                if ($client === false) {
+                    continue;
                 }
+                $received = @socket_recv($client->get_socket(), $data, 256 * 1024, 0);
+                if (empty($received)) {
+                    self::log($client, "Disconnected.");
+                    $client->close();
+                    continue;
+                }
+                $client->append_buffer($data);
+                $this->read_frames($client);
             }
         }
         self::$server_socket->close();
+    }
+
+    /**
+     * Fait la poignée de main HTTP Upgrade (RFC 6455) avec un nouveau client
+     * 
+     * @param websocket_client $client Le client
+     * @return boolean true si la poignée de main est valide (réponse 101 envoyée), sinon false (réponse 400 envoyée)
+     */
+    private function handshake($client) {
+        $socket = $client->get_socket();
+        socket_set_option($socket, SOL_SOCKET, SO_RCVTIMEO, ["sec" => self::HANDSHAKE_TIMEOUT, "usec" => 0]);
+        socket_set_option($socket, SOL_SOCKET, SO_SNDTIMEO, ["sec" => self::SEND_TIMEOUT, "usec" => 0]);
+        $request = "";
+        $deadline = microtime(true) + self::HANDSHAKE_TIMEOUT;
+        while (!str_contains($request, "\r\n\r\n") and strlen($request) < 16384 and microtime(true) < $deadline) {
+            $part = @socket_read($socket, 4096);
+            if ($part === false or $part === "") {
+                break;
+            }
+            $request .= $part;
+            if (strlen($request) >= 4 and !str_starts_with($request, "GET ")) {
+                break;
+            }
+        }
+        socket_set_option($socket, SOL_SOCKET, SO_RCVTIMEO, ["sec" => 0, "usec" => 0]);
+        $headers = [];
+        foreach (explode("\r\n", $request) as $line) {
+            if (str_contains($line, ":")) {
+                list($name, $value) = explode(":", $line, 2);
+                $headers[strtolower(trim($name))] = trim($value);
+            }
+        }
+        $key = (isset($headers["sec-websocket-key"]) ? $headers["sec-websocket-key"] : "");
+        if (str_starts_with($request, "GET ") and str_contains($request, "\r\n\r\n") and isset($headers["upgrade"]) and strtolower($headers["upgrade"]) === "websocket" and isset($headers["connection"]) and str_contains(strtolower($headers["connection"]), "upgrade") and isset($headers["sec-websocket-version"]) and $headers["sec-websocket-version"] === "13" and preg_match("#^[A-Za-z0-9+/]{22}==$#", $key)) {
+            $client->set_isBrowser($this->browser_hint($headers));
+            return websocket_client::send_raw($client, "HTTP/1.1 101 Switching Protocols\r\n" .
+                            "Upgrade: websocket\r\n" .
+                            "Connection: Upgrade\r\n" .
+                            "Sec-WebSocket-Accept: " . base64_encode(sha1($key . self::GUID, true)) .
+                            "\r\n\r\n");
+        }
+        websocket_client::send_raw($client, "HTTP/1.1 400 Bad Request\r\nConnection: close\r\nSec-WebSocket-Version: 13\r\nContent-Length: 0\r\n\r\n");
+        return false;
+    }
+
+    /**
+     * Indique si les en-têtes de la poignée de main font penser à un navigateur.
+     * Indication seulement, pas une mesure de sécurité : un client CLI peut imiter ces en-têtes.
+     * Le contrôle d'accès réel doit vérifier la session ou un jeton.
+     * Un en-tête X-DWF-Client: cli désigne un client CLI (websocket_request).
+     * Sinon, la présence d'Origin, ou un User-Agent typique de navigateur, sont des indices.
+     *
+     * @param array $headers En-têtes HTTP (noms en minuscules)
+     * @return boolean true si le client semble être un navigateur
+     */
+    private function browser_hint($headers) {
+        if (!empty($headers["x-dwf-client"]) && strtolower($headers["x-dwf-client"]) === "cli") {
+            return false;
+        }
+        if (!empty($headers["origin"])) {
+            return true;
+        }
+        if (!empty($headers["user-agent"]) && preg_match("#Mozilla|Chrome|Safari|Firefox|Edg|Opera#i", $headers["user-agent"])) {
+            return true;
+        }
+        return false;
+    }
+
+    /**
+     * Décode les trames complètes présentes dans le tampon d'un client (masque obligatoire, fragmentation, ping, close)
+     * 
+     * @param websocket_client $client Le client
+     */
+    private function read_frames($client) {
+        while ($client->get_socket() instanceof Socket and strlen($buffer = $client->get_buffer()) >= 2) {
+            $fin = (ord($buffer[0]) & 0x80) !== 0;
+            $rsv = ord($buffer[0]) & 0x70;
+            $opcode = ord($buffer[0]) & 0x0f;
+            $masked = (ord($buffer[1]) & 0x80) !== 0;
+            $length = ord($buffer[1]) & 0x7f;
+            $offset = 2;
+            if ($length == 126) {
+                if (strlen($buffer) < 4) {
+                    return;
+                }
+                $length = unpack("n", substr($buffer, 2, 2))[1];
+                $offset = 4;
+            } elseif ($length == 127) {
+                if (strlen($buffer) < 10) {
+                    return;
+                }
+                $length = unpack("J", substr($buffer, 2, 8))[1];
+                $offset = 10;
+            }
+            if (!$masked or $rsv !== 0 or ($opcode > 2 and $opcode < 8) or $opcode > 10 or ($opcode >= 8 and (!$fin or $length > 125))) {
+                $this->fail($client, 1002, "Protocol error");
+                return;
+            }
+            if ($length < 0 or $length > self::MAX_MESSAGE) {
+                $this->fail($client, 1009, "Message too big");
+                return;
+            }
+            if (strlen($buffer) < $offset + 4 + $length) {
+                return;
+            }
+            $payload = self::apply_mask(substr($buffer, $offset + 4, $length), substr($buffer, $offset, 4));
+            $client->set_buffer((string) substr($buffer, $offset + 4 + $length));
+            unset($buffer);
+            $this->handle_frame($client, $fin, $opcode, $payload);
+        }
+    }
+
+    /**
+     * Traite une trame décodée : message texte (éventuellement fragmenté), ping, pong ou close
+     * 
+     * @param websocket_client $client Le client
+     * @param boolean $fin Dernière trame du message
+     * @param int $opcode Code opération (0 continuation, 1 texte, 2 binaire, 8 close, 9 ping, 10 pong)
+     * @param string $payload Données de la trame
+     */
+    private function handle_frame($client, $fin, $opcode, $payload) {
+        switch ($opcode) {
+            case 8:
+                self::log($client, "Disconnected.");
+                websocket_client::send_raw($client, self::frame(8, strlen($payload) >= 2 ? substr($payload, 0, 2) : pack("n", 1000)));
+                $client->close();
+                return;
+            case 9:
+                websocket_client::send_raw($client, self::frame(10, $payload));
+                return;
+            case 10:
+                return;
+            case 2:
+                $this->fail($client, 1003, "Binary frames are not supported");
+                return;
+        }
+        $fragments = $client->get_fragments();
+        if ($opcode === 1) {
+            if ($fragments !== null) {
+                $this->fail($client, 1002, "Protocol error");
+                return;
+            }
+            $fragments = ["opcode" => 1, "data" => ""];
+        } elseif ($fragments === null) {
+            $this->fail($client, 1002, "Protocol error");
+            return;
+        }
+        $fragments["data"] .= $payload;
+        if (strlen($fragments["data"]) > self::MAX_MESSAGE) {
+            $this->fail($client, 1009, "Message too big");
+            return;
+        }
+        if (!$fin) {
+            $client->set_fragments($fragments);
+            return;
+        }
+        $client->set_fragments(null);
+        if (!preg_match("//u", $fragments["data"])) {
+            $this->fail($client, 1007, "Invalid UTF-8");
+            return;
+        }
+        $this->exec($client, $fragments["data"]);
+    }
+
+    /**
+     * Ferme la connexion d'un client avec une trame close et un code d'erreur
+     * 
+     * @param websocket_client $client Le client
+     * @param int $code Code de fermeture (RFC 6455, section 7.4)
+     * @param string $reason Raison courte
+     */
+    private function fail($client, $code, $reason) {
+        self::log($client, "Closed ({$code}) : {$reason}");
+        websocket_client::send_raw($client, self::frame(8, pack("n", $code) . $reason));
+        $client->close();
     }
 
     /**
@@ -108,34 +277,28 @@ class websocket_server {
      * @param string $message La requete.
      */
     private function exec($client, $message) {
-        if (strlen($message)) {
-            $message = json_decode($message, true);
-            if (isset($message["action"])) {
-                $action = strtr($message["action"], ["." => "", "/" => "", "\\" => ""]);
-                if ($action == "auth") {
-                    if (isset($message["token"]) and !empty(trim($message["token"]))) {
-                        $this->authentificate($client, $message["token"]);
-                    } else {
-                        self::log($client, "Auth fail : Empty token");
-                        $client->write('{"auth":false,"message":"Empty token"}');
-                    }
+        $message = json_decode($message, true);
+        if (is_array($message) and isset($message["action"]) and is_string($message["action"])) {
+            $action = strtr($message["action"], ["." => "", "/" => "", "\\" => ""]);
+            if ($action == "auth") {
+                if (isset($message["token"]) and !empty(trim($message["token"]))) {
+                    $this->authentificate($client, $message["token"]);
                 } else {
-                    if (preg_match("#^[A-Za-z_][A-Za-z0-9_]*$#", $action) and file_exists("./{$action}.ws.php")) {
-                        self::log($client, $message["action"]);
-                        new $action($client, $message);
-                    } else {
-                        $error = "Action not found : {$action}";
-                        self::log($client, $error);
-                        $client->write(json_encode(["error" => $error]));
-                    }
+                    self::log($client, "Auth fail : Empty token");
+                    $client->write('{"auth":false,"message":"Empty token"}');
                 }
             } else {
-                $res = json_encode(["error" => "No action sended !"]);
-                $client->write($res);
+                if (preg_match("#^[A-Za-z_][A-Za-z0-9_]*$#", $action) and file_exists("./{$action}.ws.php")) {
+                    self::log($client, $message["action"]);
+                    new $action($client, $message);
+                } else {
+                    $error = "Action not found : {$action}";
+                    self::log($client, $error);
+                    $client->write(json_encode(["error" => $error]));
+                }
             }
         } else {
-            self::log($client, "Disconnected.");
-            $client->close();
+            $client->write(json_encode(["error" => "No action sended !"]));
         }
     }
 
@@ -146,97 +309,51 @@ class websocket_server {
      * @param string $logtxt le texte du log
      */
     public static function log($client, $logtxt) {
-        cli::write(date("Y-m-d H:i:s") . " -> " . ($client->get_isBrowser() ? "Browser" : "CLI") . " #{$client->get_id()} [{$client->get_ip()}] (User {$client->get_user()}) : {$logtxt}");
+        cli::write(date("Y-m-d H:i:s") . " -> Client #{$client->get_id()} [{$client->get_ip()}] (User {$client->get_user()}) : {$logtxt}");
     }
 
     /**
-     * Complète une trame de navigateur reçue en plusieurs morceaux (délai maximal de 1 seconde)
+     * Applique le masque d'une trame (opération symétrique : masque ou démasque)
      *
-     * @param Socket $socket Socket du client
-     * @param string $message Début de la trame déjà reçu
-     * @return string Trame complète (ou ce qui a pu être reçu)
+     * @param string $payload Données
+     * @param string $mask Masque de 4 octets
+     * @return string Données masquées ou démasquées
      */
-    private static function complete_frame($socket, $message) {
-        $deadline = microtime(true) + 1;
-        while (($total = self::frame_length($message)) !== false and $total <= self::MAX_FRAME and strlen($message) < $total and microtime(true) < $deadline) {
-            $read = [$socket];
-            $null = null;
-            if (socket_select($read, $null, $null, 0, 100000) > 0) {
-                $part = "";
-                if (empty(@socket_recv($socket, $part, min($total - strlen($message), 1024 ** 2), 0))) {
-                    break;
-                }
-                $message .= $part;
-            }
+    public static function apply_mask($payload, $mask) {
+        $length = strlen($payload);
+        if ($length === 0) {
+            return "";
         }
-        return $message;
+        return $payload ^ substr(str_repeat($mask, intdiv($length, 4) + 1), 0, $length);
     }
 
     /**
-     * Calcule la taille totale d'une trame d'après son en-tête
+     * Construit une trame non masquée (serveur vers client), longueur sur 7, 16 ou 64 bits
      *
-     * @param string $message Début de la trame
-     * @return int|false Taille totale en octets, false si l'en-tête est incomplet
+     * @param int $opcode Code opération (1 texte, 8 close, 9 ping, 10 pong)
+     * @param string $payload Données
+     * @return string Trame prête à être envoyée
      */
-    private static function frame_length($message) {
-        if (!isset($message[1])) {
-            return false;
+    public static function frame($opcode, $payload = "") {
+        $length = strlen($payload);
+        if ($length <= 125) {
+            $header = pack("CC", 0x80 | $opcode, $length);
+        } elseif ($length < 65536) {
+            $header = pack("CCn", 0x80 | $opcode, 126, $length);
+        } else {
+            $header = pack("CCJ", 0x80 | $opcode, 127, $length);
         }
-        $length = ord($message[1]) & 127;
-        $mask = (ord($message[1]) & 128 ? 4 : 0);
-        if ($length == 126) {
-            return (strlen($message) < 4 ? false : 4 + $mask + unpack("n", substr($message, 2, 2))[1]);
-        }
-        if ($length == 127) {
-            return (strlen($message) < 10 ? false : 10 + $mask + unpack("J", substr($message, 2, 8))[1]);
-        }
-        return 2 + $mask + $length;
+        return $header . $payload;
     }
 
     /**
-     * Déscelle le message provenant d'un client web
-     *
-     * @param string $message Message scellé
-     * @return string Message déscellé
-     */
-    public static function unseal($message) {
-        if (isset($message[1])) {
-            $length = ord($message[1]) & 127;
-            if ($length == 126) {
-                $masks = substr($message, 4, 4);
-                $data = substr($message, 8);
-            } elseif ($length == 127) {
-                $masks = substr($message, 10, 4);
-                $data = substr($message, 14);
-            } else {
-                $masks = substr($message, 2, 4);
-                $data = substr($message, 6);
-            }
-            $message = "";
-            for ($i = 0; $i < strlen($data); ++$i) {
-                $message .= $data[$i] ^ $masks[$i % 4];
-            }
-            return $message;
-        }
-        return false;
-    }
-
-    /**
-     * Scelle un message a destination d'un client web
+     * Scelle un message texte a destination d'un client
      * 
      * @param string $message Message a sceller
-     * @return string Message scellé
+     * @return string Trame texte
      */
     public static function seal($message) {
-        $b1 = 0x80 | (0x1 & 0x0f);
-        $length = strlen($message);
-        if ($length <= 125)
-            $header = pack('CC', $b1, $length);
-        elseif ($length > 125 && $length < 65536)
-            $header = pack('CCn', $b1, 126, $length);
-        elseif ($length >= 65536)
-            $header = pack('CCJ', $b1, 127, $length);
-        return $header . $message;
+        return self::frame(1, (string) $message);
     }
 
     /**

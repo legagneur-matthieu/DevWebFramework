@@ -64,10 +64,48 @@ class monaco_highlighter {
         <div id="monaco_highlighter_<?= self::$_id; ?>"></div>
         <script nonce="<?= csp::get_nonce() ?>">
             require(['vs/editor/editor.main'], function () {
-                create_editor(<?= js::secure_var(htmlspecialchars_decode($code)) ?>, <?= js::secure_var($language) ?>, <?= js::secure_var("monaco_highlighter_" . self::$_id) ?>);
+                create_editor(<?= js::secure_var(self::js_escapes(htmlspecialchars_decode($code))) ?>, <?= js::secure_var($language) ?>, <?= js::secure_var("monaco_highlighter_" . self::$_id) ?>);
             });
         </script>
         <?php
         self::$_id++;
     }
+
+    /**
+     * Interprète les séquences \n, \r, \t et \\ d'une chaîne, comme le faisait
+     * l'ancienne insertion dans une chaîne JavaScript entre guillemets.
+     * Le résultat est ensuite passé à js::secure_var() : les vrais sauts de ligne
+     * arrivent à Monaco, sans injection brute dans le script.
+     *
+     * @param string $code Code source, éventuellement avec des séquences \n
+     * @return string Code avec les séquences interprétées
+     */
+    private static function js_escapes($code) {
+        $out = "";
+        $len = strlen($code);
+        for ($i = 0; $i < $len; $i++) {
+            if ($code[$i] === "\\" and $i + 1 < $len) {
+                $next = $code[$i + 1];
+                if ($next === "n") {
+                    $out .= "\n";
+                    $i++;
+                } elseif ($next === "r") {
+                    $out .= "\r";
+                    $i++;
+                } elseif ($next === "t") {
+                    $out .= "\t";
+                    $i++;
+                } elseif ($next === "\\") {
+                    $out .= "\\";
+                    $i++;
+                } else {
+                    $out .= $code[$i];
+                }
+            } else {
+                $out .= $code[$i];
+            }
+        }
+        return $out;
+    }
+
 }

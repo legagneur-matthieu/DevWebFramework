@@ -447,6 +447,9 @@ class docPHP_natives_df {
 
     public static function fb() {
         ?>
+        <p class="alert alert-warning">
+            Obsolète : le SDK PHP de Meta (php-graph-sdk 5.x) est abandonné.
+        </p>
         <p>
             Cette classe permet de gérer une authentification via FaceBook. <br />
             Requiert la création d'une application sur https://developers.facebook.com/ <br />

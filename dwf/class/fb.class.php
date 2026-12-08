@@ -1,8 +1,9 @@
 <?php
 
 /**
- * Cette classe permet de gérer une autentification via FaceBook
+ * Cette classe permet de gérer une authentification via FaceBook
  *
+ * @deprecated Le SDK PHP de Meta (php-graph-sdk 5.x) est abandonné
  * @author LEGAGNEUR Matthieu <legagneur.matthieu@gmail.com> 
  */
 class fb {

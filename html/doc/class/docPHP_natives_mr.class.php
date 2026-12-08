@@ -214,11 +214,9 @@ class docPHP_natives_mr {
 
     public static function paypal() {
         ?>
-        <p class="alert alert-warning">
-            Le SDK PHP de Paypal est obsolète, bien que fonctionnant toujours, il sera supprimé à terme.
-            Privilégiez d'utiliser ou migrer sur Stripe.
-        </p>
-        <p>Cette classe permet de créer, vérifier et exécuter des paiements via l'API REST de PayPal</p>
+        <p>Cette classe permet de créer, vérifier et exécuter des paiements via l'API REST de PayPal (Orders v2, sans SDK). <br />
+            Sandbox par défaut : new paypal($clientId, $clientSecret, "EUR", "paypal", false) pour la production. <br />
+            execute_payment($payment, $total) contrôle le montant avant capture, verify_webhook() vérifie un webhook.</p>
         <p>Exemple d'utilisation :</p>
         <?php
         js::monaco_highlighter('<?php\n' .
@@ -244,10 +242,12 @@ class docPHP_natives_mr {
                 '}\n' .
                 'switch ($_GET["paypal_action"]) {\n' .
                 '    case "return":\n' .
-                '        $payment = $paypal->get_payment($_GET["paymentId"]);\n' .
-                '        //TODO: vérifier les données du paiement\n' .
-                '        //Exécute le paiement\n' .
-                '        $paypal->execute_payment($payment);\n' .
+                '        $payment = $paypal->get_payment($_GET["token"]);\n' .
+                '        //Exécute le paiement après contrôle du montant total attendu\n' .
+                '        if (!$paypal->execute_payment($payment, $total)) {\n' .
+                '            js::alertify_alert_redir("Erreur lors du paiement", "index.php");\n' .
+                '            break;\n' .
+                '        }\n' .
                 '        //TODO : envoyer une copie de la facture par mail\n' .
                 '        js::alertify_alert_redir("Paiement accepté! retour à l\'accueil", "index.php");\n' .
                 '        break;\n' .

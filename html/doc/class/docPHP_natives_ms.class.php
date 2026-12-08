@@ -331,7 +331,8 @@ class docPHP_natives_ms {
 
     public static function stripe() {
         ?>
-        <p>Cette classe permet de mettre en place un système de payement par stripe</p>
+        <p>Cette classe permet de mettre en place un système de paiement par Stripe <br />
+            stripe::verify_webhook($payload, $sig_header, $secret) vérifie la signature d'un webhook Stripe.</p>
         <?php
         js::monaco_highlighter('<?php\n'
                 . '$item_list = [\n'

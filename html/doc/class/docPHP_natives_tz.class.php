@@ -200,6 +200,9 @@ class docPHP_natives_tz {
 
     public static function tenor() {
         ?>
+        <p class="alert alert-warning">
+            Obsolète : l'API Tenor a été fermée par Google le 30/06/2026, utilisez la classe klipy.
+        </p>
         <p>
             Cette classe permet de retourner des Gifs de l'API TENOR
         </p>
@@ -309,10 +312,14 @@ class docPHP_natives_tz {
 
     public static function tor() {
         ?>
-        <p>Cette classe permet de récupérer une ressource en passant par tor</p>
+        <p>Cette classe permet de récupérer une ressource (http ou https) en passant par tor (proxy SOCKS5)</p>
         <?php
         js::monaco_highlighter('<?php\n'
-                . '$data = (new tor())->wget($url);\n'
+                . '$tor = new tor("127.0.0.1", 9050);\n'
+                . '$data = $tor->wget($url);\n'
+                . 'if ($data === false) {\n'
+                . '    echo $tor->get_error();\n'
+                . '}\n'
                 . '?>');
     }
 

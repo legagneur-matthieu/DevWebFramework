@@ -2,6 +2,7 @@
 
 /**
  * Cette classe permet de retourner des Gifs de l'API TENOR
+ * @deprecated API Tenor fermée par Google le 30/06/2026, utiliser la classe klipy
  * @author BERNARD Rodolphe <mr.rodolphe.bernard@gmail.com>
  */
 class tenor {

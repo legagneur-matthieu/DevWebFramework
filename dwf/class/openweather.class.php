@@ -1,7 +1,7 @@
 <?php
 
 /**
- * Cette classe permet d'afficher la météo d'une ville en temps réel (utilise openweather et nécéssite une clé API)
+ * Cette classe permet d'afficher la météo d'une ville en temps réel (utilise openweather et nécessite une clé API)
  * @author LEGAGNEUR Matthieu <legagneur.matthieu@gmail.com>
  */
 class openweather {
@@ -13,24 +13,64 @@ class openweather {
      * @param string $city Ville dont on désire la météo
      * @param string $lang Langue de l'API (fr par defaut)
      */
-    public function __construct($api_key, $city,$lang="fr") {
-        $data = json_decode(file_get_contents("https://api.openweathermap.org/data/2.5/weather?q={$city}&lang={$lang}units=metric&appid={$api_key}"));
-        if (stripos($city, ",")) {
+    public function __construct($api_key, $city, $lang = "fr") {
+        $data = self::get_data($api_key, $city, $lang);
+        if ($data === false) {
+            echo tags::safe("p", ["class" => "openweather text-danger"], "Météo indisponible");
+            return;
+        }
+        if (str_contains($city, ",")) {
             $city = explode(",", $city)[0];
         }
         $_data = [
-            "dt" => "Météo de " . ucfirst($city) . " (" . date("d/m H:i", $data->dt) . ")",
-            "weather" => $this->get_weater_fr($data->weather[0]->id),
-            "temp" => "Température : " . ((int) $data->main->temp) . "°C",
-            "pressure" => "Pression : " . ((int) $data->main->pressure) . " Hpa",
-            "humidity" => "Humidité : " . ((int) $data->main->humidity) . "%",
-            "wind" => "Vent : " . ((int) ($data->wind->speed * 3.6)) . "km/h, " . $this->get_cadinal($data->wind->deg),
+            "dt" => tags::safe("span", ["class" => "dt"], "Météo de " . ucfirst($city) . " (" . date("d/m H:i", (int) $data->dt) . ")"),
+            "weather" => tags::tag("span", ["class" => "weather"], $this->get_weather_fr(isset($data->weather[0]->id) ? (int) $data->weather[0]->id : 0)),
+            "temp" => tags::safe("span", ["class" => "temp"], "Température : " . ((int) $data->main->temp) . "°C"),
+            "pressure" => tags::safe("span", ["class" => "pressure"], "Pression : " . ((int) $data->main->pressure) . " Hpa"),
+            "humidity" => tags::safe("span", ["class" => "humidity"], "Humidité : " . ((int) $data->main->humidity) . "%"),
+            "wind" => tags::safe("span", ["class" => "wind"], "Vent : " . (isset($data->wind->speed) ? (int) ($data->wind->speed * 3.6) : 0) . "km/h" . (isset($data->wind->deg) ? ", " . $this->get_cardinal($data->wind->deg) : "")),
         ];
         $span = "";
-        foreach ($_data as $key => $value) {
-            $span .= tags::tag("span", ["class" => $key], $value) . tags::tag("br");
+        foreach ($_data as $value) {
+            $span .= $value . tags::tag("br");
         }
         echo tags::tag("div", ["class" => "openweather"], tags::tag("p", [], $span));
+    }
+
+    /**
+     * Interroge l'API OpenWeather (unités métriques)
+     * @param string $api_key Clé de l'API
+     * @param string $city Ville
+     * @param string $lang Langue
+     * @return object|false Données météo ou false en cas d'erreur
+     */
+    public static function get_data($api_key, $city, $lang = "fr") {
+        $url = "https://api.openweathermap.org/data/2.5/weather?" . http_build_query([
+            "q" => (string) $city,
+            "lang" => (string) $lang,
+            "units" => "metric",
+            "appid" => (string) $api_key,
+        ], "", "&", PHP_QUERY_RFC3986);
+        $ch = curl_init($url);
+        curl_setopt_array($ch, [
+            CURLOPT_RETURNTRANSFER => true,
+            CURLOPT_CONNECTTIMEOUT => 5,
+            CURLOPT_TIMEOUT => 10,
+            CURLOPT_SSL_VERIFYPEER => true,
+            CURLOPT_SSL_VERIFYHOST => 2,
+            CURLOPT_USERAGENT => "DWF-openweather/1.0",
+        ]);
+        $raw = curl_exec($ch);
+        $code = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
+        if (\PHP_VERSION_ID < 80500) {
+            curl_close($ch);
+        }
+        unset($ch);
+        if ($raw === false or $code !== 200) {
+            return false;
+        }
+        $data = json_decode($raw);
+        return (is_object($data) and isset($data->dt, $data->main->temp)) ? $data : false;
     }
 
     /**
@@ -38,7 +78,7 @@ class openweather {
      * @param int $id id du temps
      * @return string Icone et traduction du temps
      */
-    private function get_weater_fr($id) {
+    private function get_weather_fr($id) {
         $img = "../commun/openweather/";
         $weather = [
             200 => ["img" => "{$img}11d.png", "text" => "Orage avec pluie fine"],
@@ -115,7 +155,10 @@ class openweather {
             961 => ["img" => "{$img}00d.png", "text" => "Tempête violente"],
             962 => ["img" => "{$img}00d.png", "text" => "Ouragan"],
         ];
-        return tags::tag("span",[], html_structures::img($weather[$id]["img"])).tags::tag("span",[],$weather[$id]["text"]);
+        if (!isset($weather[$id])) {
+            return tags::safe("span", [], "Inconnu");
+        }
+        return tags::tag("span", [], html_structures::img($weather[$id]["img"])) . tags::safe("span", [], $weather[$id]["text"]);
     }
 
     /**
@@ -123,7 +166,7 @@ class openweather {
      * @param float $deg angle
      * @return string angle et direction
      */
-    private function get_cadinal($deg) {
+    private function get_cardinal($deg) {
         if ($deg > 22.5 and $deg <= 67.5) {
             $dir = "Nord-Est";
         } elseif ($deg > 67.5 and $deg <= 112.5) {
@@ -141,7 +184,7 @@ class openweather {
         } else {
             $dir = "Nord";
         }
-        return number_format($deg, 1) . " ° (" . $dir . ")";
+        return number_format((float) $deg, 1) . " ° (" . $dir . ")";
     }
 
 }

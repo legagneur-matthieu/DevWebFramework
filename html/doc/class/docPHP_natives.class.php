@@ -245,6 +245,10 @@ class docPHP_natives {
         docPHP_natives_gl::js();
     }
 
+    public static function klipy() {
+        docPHP_natives_gl::klipy();
+    }
+
     public static function leaflet() {
         docPHP_natives_gl::leaflet();
     }

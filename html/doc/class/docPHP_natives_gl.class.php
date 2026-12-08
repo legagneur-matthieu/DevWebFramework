@@ -75,7 +75,8 @@ class docPHP_natives_gl {
     public static function google_oauth() {
         ?>
         <p>Cette classe permet de gérer une authentification via Google <br />
-            Requiert la création d'une application sur https://console.cloud.google.com/apis/credentials</p>
+            Requiert la création d'une application sur https://console.cloud.google.com/apis/credentials <br />
+            getLoginUrl() ajoute un state anti-CSRF, vérifié par getAccessToken_session()</p>
         <?php
         js::monaco_highlighter('<?php\n' .
                 '$gOauth = new google_oauth($clientId, $clientSecret, $redirectUri);\n' .
@@ -324,6 +325,24 @@ class docPHP_natives_gl {
         } else {
             new docPHP_natives_js();
         }
+    }
+
+    public static function klipy() {
+        ?>
+        <p>
+            Cette classe permet de retourner des Gifs de l'API KLIPY (remplace tenor, API compatible Tenor v2)
+        </p>
+        <p>
+            Afin d'être utilisable, la clé api doit être renseignée dans <strong>config.class.php</strong> ainsi :
+        </p>
+        <?php
+        js::monaco_highlighter('<?php\n'
+                . 'public static $_klipy_key = "VOTRE CLE API";\n'
+                . '?>');
+        echo'<p>Usage :</p>';
+        js::monaco_highlighter('<?php\n'
+                . 'new klipy();\n'
+                . '?>');
     }
 
     public static function leaflet() {

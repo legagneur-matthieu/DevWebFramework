@@ -1,0 +1,80 @@
+<?php
+/**
+ * Ce template interagit avec la classe klipy (API KLIPY, compatible Tenor v2)
+ * @author LEGAGNEUR Matthieu <legagneur.matthieu@gmail.com>
+ */
+class s_klipy
+{
+    public function __construct()
+    {
+        $q = (isset($_GET["q"]) and is_string($_GET["q"])) ? trim($_GET["q"]) : "";
+        if (isset($_GET["action"]) and $q !== "") {
+            switch ($_GET["action"]) {
+                case "search_html":
+                    $this->search_html($q);
+                    break;
+                case "search_json":
+                    header("Content-Type: application/json; charset=utf-8");
+                    echo json_encode($this->search_json($q));
+                    break;
+            }
+        }
+    }
+
+    /**
+     * Retourne la réponse de l'API KLIPY (tableau) ou false en cas d'erreur
+     * @param string $q Recherche
+     * @return array|false Réponse de l'API ou false
+     */
+    private function search_json($q)
+    {
+        $url = "https://api.klipy.com/v2/search?" . http_build_query([
+            "key" => config::$_klipy_key,
+            "q" => mb_substr($q, 0, 50),
+            "limit" => 10,
+            "media_filter" => "gif,tinygif",
+        ], "", "&", PHP_QUERY_RFC3986);
+        $ch = curl_init($url);
+        curl_setopt_array($ch, [
+            CURLOPT_RETURNTRANSFER => true,
+            CURLOPT_CONNECTTIMEOUT => 5,
+            CURLOPT_TIMEOUT => 10,
+            CURLOPT_SSL_VERIFYPEER => true,
+            CURLOPT_SSL_VERIFYHOST => 2,
+            CURLOPT_USERAGENT => "DWF-klipy/1.0",
+        ]);
+        $raw = curl_exec($ch);
+        $code = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
+        if (\PHP_VERSION_ID < 80500) {
+            curl_close($ch);
+        }
+        unset($ch);
+        if ($raw === false or $code !== 200) {
+            return false;
+        }
+        $data = json_decode($raw, true);
+        return (is_array($data) and isset($data["results"]) and is_array($data["results"])) ? $data : false;
+    }
+
+    /**
+     * Affiche les Gifs trouvés
+     * @param string $q Recherche
+     */
+    private function search_html($q)
+    {
+        $data = $this->search_json($q);
+        if ($data === false) {
+            echo tags::safe("p", ["class" => "text-danger"], "Recherche KLIPY indisponible");
+            return;
+        }
+        foreach ($data["results"] as $gif) {
+            if (!empty($gif["media_formats"]["tinygif"]["url"])) {
+                echo tags::tag("img", [
+                    "src" => $gif["media_formats"]["tinygif"]["url"],
+                    "data-gif" => (!empty($gif["media_formats"]["gif"]["url"]) ? $gif["media_formats"]["gif"]["url"] : $gif["media_formats"]["tinygif"]["url"]),
+                    "alt" => (isset($gif["content_description"]) ? (string) $gif["content_description"] : ""),
+                ]);
+            }
+        }
+    }
+}

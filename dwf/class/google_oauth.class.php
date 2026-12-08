@@ -76,7 +76,7 @@ class google_oauth {
     }
 
     /**
-     * Retourne le token d'accès ( stocké dans session::get_val("Google_AccesToken") ) ou false
+     * Retourne le token d'accès ( stocké dans session::get_val("Google_AccessToken") ) ou false
      * @return boolean|string Token d'accès ou false
      */
     public function getAccessToken_session() {

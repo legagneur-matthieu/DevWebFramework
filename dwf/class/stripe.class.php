@@ -97,7 +97,7 @@ class stripe {
                     error_log("Stripe Error: Not paid !");
                     return false;
                 }
-                if ((int) ($session->amount_total) != (int) ($total * 100)) {
+                if ((int) ($session->amount_total) !== intval(round($total * 100))) {
                     error_log("Stripe Error: Bad amount !");
                     return false;
                 }

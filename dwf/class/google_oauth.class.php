@@ -1,7 +1,7 @@
 <?php
 
 /**
- * Cette classe permet de gérer une autentification via Google
+ * Cette classe permet de gérer une authentification via Google (OAuth 2, avec state anti-CSRF)
  *
  * @author LEGAGNEUR Matthieu <legagneur.matthieu@gmail.com>
  */
@@ -20,37 +20,37 @@ class google_oauth {
     private static $_called = false;
 
     /**
-     * Cette classe permet de gérer une autentification via Google
+     * Cette classe permet de gérer une authentification via Google
      * 
      * @param string $clientId Client ID
      * @param string $clientSecret Client Secret
      * @param string $redirectUri Url de redirection après authentification
-     * @param boolean $accesTypeOnline Access Online (true) ou Offline (false) (false par defaut)
+     * @param boolean $accessTypeOnline Access Online (true) ou Offline (false) (false par defaut)
      */
     public function __construct(
             $clientId,
             $clientSecret,
             $redirectUri,
-            $accesTypeOnline = false
+            $accessTypeOnline = false
     ) {
         if (!self::$_called) {
-            include __DIR__ . '/Oauth_Google/vendor/autoload.php';
-            export_dwf::add_files(__DIR__."/Oauth_Google");
+            require_once __DIR__ . '/Oauth_Google/vendor/autoload.php';
+            export_dwf::add_files([realpath(__DIR__ . "/Oauth_Google")]);
+            self::$_called = true;
         }
         $this->_gclient = new Google\Client();
         $this->_gclient->setClientId($clientId);
         $this->_gclient->setClientSecret($clientSecret);
         $this->_gclient->setRedirectUri($redirectUri);
-        if ($accesTypeOnline) {
+        if ($accessTypeOnline) {
             $this->_gclient->setAccessType('online');
         } else {
             $this->_gclient->setAccessType('offline');
-            //$this->_gclient->setApprovalPrompt('consent');
         }
         $this->_gclient->setIncludeGrantedScopes(true);
         $this->_gclient->addScope(Google\Service\Oauth2::OPENID);
-        if (session::get_val("Google_AccesToken")) {
-            $this->_gclient->setAccessToken(session::get_val("Google_AccesToken"));
+        if (!empty(session::get_val("Google_AccessToken"))) {
+            $this->_gclient->setAccessToken(session::get_val("Google_AccessToken"));
         }
     }
 
@@ -69,6 +69,9 @@ class google_oauth {
      * @return string L'url pour le bouton de connexion
      */
     public function getLoginUrl() {
+        $state = bin2hex(random_bytes(16));
+        session::set_val("Google_OAuth_state", $state);
+        $this->_gclient->setState($state);
         return $this->_gclient->createAuthUrl();
     }
 
@@ -77,11 +80,17 @@ class google_oauth {
      * @return boolean|string Token d'accès ou false
      */
     public function getAccessToken_session() {
-        if (isset($_GET["code"])) {
-            $this->_gclient->authenticate($_GET["code"]);
-        }
         try {
-            if (!session::get_val("Google_AccessToken") and $token = $this->_gclient->getAccessToken()) {
+            if (isset($_GET["code"]) and is_string($_GET["code"]) and empty(session::get_val("Google_AccessToken"))) {
+                $state = session::get_val("Google_OAuth_state");
+                session::set_val("Google_OAuth_state", false);
+                if (empty($state) or !isset($_GET["state"]) or !is_string($_GET["state"]) or !hash_equals($state, $_GET["state"])) {
+                    return false;
+                }
+                $token = $this->_gclient->fetchAccessTokenWithAuthCode($_GET["code"]);
+                if (!is_array($token) or isset($token["error"]) or empty($token["access_token"])) {
+                    return false;
+                }
                 session::set_val("Google_AccessToken", $token);
             }
             return session::get_val("Google_AccessToken");
@@ -96,19 +105,40 @@ class google_oauth {
      * @return string Access Token
      */
     public function get_access_token() {
-        return (session::get_val("Google_AccessToken") ? session::get_val("Google_AccessToken")["access_token"] : "");
+        $token = session::get_val("Google_AccessToken");
+        return ((is_array($token) and !empty($token["access_token"])) ? $token["access_token"] : "");
     }
 
     /**
      * Retourne la fiche OpenId (userInfo) de l'utilisateur
-     * @return array UserInfo
+     * @return array|false UserInfo ou false en cas d'erreur
      */
     public function get_OpenId() {
-        return json_decode(service::HTTP_GET("https://openidconnect.googleapis.com/v1/userinfo?access_token={$this->get_access_token()}"), true);
+        $token = $this->get_access_token();
+        if (empty($token)) {
+            return false;
+        }
+        $ch = curl_init("https://openidconnect.googleapis.com/v1/userinfo");
+        curl_setopt_array($ch, [
+            CURLOPT_RETURNTRANSFER => true,
+            CURLOPT_HTTPHEADER => ["Authorization: Bearer " . $token],
+            CURLOPT_CONNECTTIMEOUT => 5,
+            CURLOPT_TIMEOUT => 10,
+            CURLOPT_SSL_VERIFYPEER => true,
+            CURLOPT_SSL_VERIFYHOST => 2,
+        ]);
+        $raw = curl_exec($ch);
+        $code = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
+        if (\PHP_VERSION_ID < 80500) {
+            curl_close($ch);
+        }
+        unset($ch);
+        $data = ($raw === false or $code !== 200) ? null : json_decode($raw, true);
+        return is_array($data) ? $data : false;
     }
 
     /**
-     * Retourne le client Google our exploiter les scopes
+     * Retourne le client Google pour exploiter les scopes
      * @return Google\Client Client Google
      */
     public function get_google_client() {

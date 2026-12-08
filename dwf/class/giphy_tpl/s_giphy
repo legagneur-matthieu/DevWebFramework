@@ -1,45 +1,79 @@
 <?php
 /**
- * Ce template interagit avec la class GIPHY
+ * Ce template interagit avec la classe giphy (API GIPHY)
  * @author BERNARD Rodolphe <mr.rodolphe.bernard@gmail.com>
  */
 class s_giphy
 {
     public function __construct()
     {
-        if (isset($_GET["action"])) {
+        $q = (isset($_GET["q"]) and is_string($_GET["q"])) ? trim($_GET["q"]) : "";
+        if (isset($_GET["action"]) and $q !== "") {
             switch ($_GET["action"]) {
                 case "search_html":
-                    $this->search_html($_GET["q"]);
+                    $this->search_html($q);
                     break;
                 case "search_json":
-                    $this->search_json($_GET["q"]);
+                    header("Content-Type: application/json; charset=utf-8");
+                    echo json_encode($this->search_json($q));
                     break;
             }
         }
     }
+
     /**
-     * Retourne un JSON
+     * Retourne la réponse de l'API GIPHY (tableau) ou false en cas d'erreur
+     * @param string $q Recherche
+     * @return array|false Réponse de l'API ou false
      */
     private function search_json($q)
     {
-        $key=config::$_giphy_key;
-        $url = "https://api.giphy.com/v1/gifs/search?key={$key}&q={$q}&limit=10";
-        return json_decode(file_get_contents($url), true);
+        $url = "https://api.giphy.com/v1/gifs/search?" . http_build_query([
+            "api_key" => config::$_giphy_key,
+            "q" => mb_substr($q, 0, 50),
+            "limit" => 10,
+        ], "", "&", PHP_QUERY_RFC3986);
+        $ch = curl_init($url);
+        curl_setopt_array($ch, [
+            CURLOPT_RETURNTRANSFER => true,
+            CURLOPT_CONNECTTIMEOUT => 5,
+            CURLOPT_TIMEOUT => 10,
+            CURLOPT_SSL_VERIFYPEER => true,
+            CURLOPT_SSL_VERIFYHOST => 2,
+            CURLOPT_USERAGENT => "DWF-giphy/1.0",
+        ]);
+        $raw = curl_exec($ch);
+        $code = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
+        if (\PHP_VERSION_ID < 80500) {
+            curl_close($ch);
+        }
+        unset($ch);
+        if ($raw === false or $code !== 200) {
+            return false;
+        }
+        $data = json_decode($raw, true);
+        return (is_array($data) and isset($data["data"]) and is_array($data["data"])) ? $data : false;
     }
 
     /**
-     * Affiche les données de l'URL
+     * Affiche les Gifs trouvés
+     * @param string $q Recherche
      */
     private function search_html($q)
     {
-        foreach ((array)$this->search_json($q)["data"] as $gif) {
-            echo tags::tag("img", [
-                "src" => $gif["images"]["preview_gif"]["url"],
-                "data-gif" => $gif["images"]["preview_gif"]["url"],
-            ]);
-            print_r($gif);
+        $data = $this->search_json($q);
+        if ($data === false) {
+            echo tags::safe("p", ["class" => "text-danger"], "Recherche GIPHY indisponible");
+            return;
+        }
+        foreach ($data["data"] as $gif) {
+            if (!empty($gif["images"]["preview_gif"]["url"])) {
+                echo tags::tag("img", [
+                    "src" => $gif["images"]["preview_gif"]["url"],
+                    "data-gif" => (!empty($gif["images"]["original"]["url"]) ? $gif["images"]["original"]["url"] : $gif["images"]["preview_gif"]["url"]),
+                    "alt" => (isset($gif["title"]) ? (string) $gif["title"] : ""),
+                ]);
+            }
         }
     }
-} ?>
-
+}

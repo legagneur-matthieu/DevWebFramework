@@ -10,9 +10,9 @@ class giphy {
      * Cette classe permet de retourner des Gifs de l'API GIPHY
      */
     public function __construct() {
-        export_dwf::add_files(__DIR__."/gyphy_tpl");
+        export_dwf::add_files([realpath(__DIR__ . "/giphy_tpl")]);
         if (file_exists('./services/index.php')) {
-            if (isset(config::$_giphy_key)) {
+            if (!empty(config::$_giphy_key)) {
                 if (!file_exists('./services/s_giphy.service.php')) {
                     $this->mk_service();
                 }
@@ -31,7 +31,7 @@ class giphy {
      * Recherche des Gifs de l'API GIPHY
      */
     private function search() {
-        $form = new form('form_Fgiphy');
+        $form = new form('form_giphy');
         $form->input('GIPHY Search', 'giphysearch');
         $form->submit('btn btn-outline-primary', 'Rechercher');
         echo $form->render();
@@ -45,7 +45,7 @@ class giphy {
                 $(".form_giphy").submit(function (e) {
                     e.preventDefault();
                     $(".giphys").parent(".card").show();
-                    $.get("./services/index.php?service=s_giphy&action=search_html&q=" + $("#giphysearch").val(), function (data) {
+                    $.get("./services/index.php", {service: "s_giphy", action: "search_html", q: $("#giphysearch").val()}, function (data) {
                         $(".giphys").html(data);
                     }, "html");
                 });
@@ -55,7 +55,7 @@ class giphy {
     }
 
     /**
-     * Permet d'écrire dans le fichier
+     * Copie le service s_giphy dans le dossier services du projet
      */
     private function mk_service() {
         file_put_contents('./services/s_giphy.service.php', file_get_contents(__DIR__ . '/giphy_tpl/s_giphy'));
@@ -63,4 +63,3 @@ class giphy {
 
 }
 ?>
-

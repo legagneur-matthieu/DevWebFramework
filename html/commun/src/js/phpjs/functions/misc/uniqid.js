@@ -1,59 +1,43 @@
-function uniqid(prefix, more_entropy) {
-    //  discuss at: http://phpjs.org/functions/uniqid/
-    // original by: Kevin van Zonneveld (http://kevin.vanzonneveld.net)
-    //  revised by: Kankrelune (http://www.webfaktory.info/)
-    //        note: Uses an internal counter (in php_js global) to avoid collision
-    //        test: skip
-    //   example 1: uniqid();
-    //   returns 1: 'a30285b160c14'
-    //   example 2: uniqid('foo');
-    //   returns 2: 'fooa30285b1cd361'
-    //   example 3: uniqid('bar', true);
-    //   returns 3: 'bara20285b23dfd1.31879087'
-
-    if (typeof prefix === 'undefined') {
-        prefix = ''
-    }
-
-    var retId
-    var formatSeed = function (seed, reqWidth) {
-        seed = parseInt(seed, 10)
-                .toString(16) // to hex str
-        if (reqWidth < seed.length) {
+import { getPhpRuntimeNumber, setPhpRuntimeEntry } from "../_helpers/_phpRuntimeState.js";
+export function uniqid(prefix, moreEntropy) {
+    //  discuss at: https://locutus.io/php/uniqid/
+    // original by: Kevin van Zonneveld (https://kvz.io)
+    //  revised by: Kankrelune (https://www.webfaktory.info/)
+    //      note 1: Uses an internal counter (in locutus global) to avoid collision
+    //   example 1: var $id = uniqid()
+    //   example 1: var $result = $id.length === 13
+    //   returns 1: true
+    //   example 2: var $id = uniqid('foo')
+    //   example 2: var $result = $id.length === (13 + 'foo'.length)
+    //   returns 2: true
+    //   example 3: var $id = uniqid('bar', true)
+    //   example 3: var $result = $id.length === (23 + 'bar'.length)
+    //   returns 3: true
+    const normalizedPrefix = prefix ?? '';
+    let retId = '';
+    const formatSeed = (seed, reqWidth) => {
+        const hexSeed = Number.parseInt(String(seed), 10).toString(16); // to hex str
+        if (reqWidth < hexSeed.length) {
             // so long we split
-            return seed.slice(seed.length - reqWidth)
+            return hexSeed.slice(hexSeed.length - reqWidth);
         }
-        if (reqWidth > seed.length) {
+        if (reqWidth > hexSeed.length) {
             // so short we pad
-            return Array(1 + (reqWidth - seed.length))
-                    .join('0') + seed
+            return new Array(1 + (reqWidth - hexSeed.length)).join('0') + hexSeed;
         }
-        return seed
-    }
-
-    // BEGIN REDUNDANT
-    if (!this.php_js) {
-        this.php_js = {}
-    }
-    // END REDUNDANT
-    if (!this.php_js.uniqidSeed) {
-        // init seed with big random int
-        this.php_js.uniqidSeed = Math.floor(Math.random() * 0x75bcd15)
-    }
-    this.php_js.uniqidSeed++
-
+        return hexSeed;
+    };
+    let uniqidSeed = getPhpRuntimeNumber('uniqidSeed', Math.floor(Math.random() * 0x75bcd15)); // init seed with big random int
+    uniqidSeed++;
+    setPhpRuntimeEntry('uniqidSeed', uniqidSeed);
     // start with prefix, add current milliseconds hex string
-    retId = prefix
-    retId += formatSeed(parseInt(new Date()
-            .getTime() / 1000, 10), 8)
+    retId = normalizedPrefix;
+    retId += formatSeed(Number.parseInt(String(new Date().getTime() / 1000), 10), 8);
     // add seed hex string
-    retId += formatSeed(this.php_js.uniqidSeed, 5)
-    if (more_entropy) {
+    retId += formatSeed(uniqidSeed, 5);
+    if (moreEntropy) {
         // for more entropy we add a float lower to 10
-        retId += (Math.random() * 10)
-                .toFixed(8)
-                .toString()
+        retId += (Math.random() * 10).toFixed(8).toString();
     }
-
-    return retId
+    return retId;
 }

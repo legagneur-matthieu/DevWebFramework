@@ -1,56 +1,68 @@
-function array_chunk(input, size, preserve_keys) {
-    //  discuss at: http://phpjs.org/functions/array_chunk/
-    // original by: Carlos R. L. Rodrigues (http://www.jsfromhell.com)
-    // improved by: Brett Zamir (http://brett-zamir.me)
-    //        note: Important note: Per the ECMAScript specification, objects may not always iterate in a predictable order
-    //   example 1: array_chunk(['Kevin', 'van', 'Zonneveld'], 2);
+export function array_chunk(input, size, preserveKeys) {
+    //  discuss at: https://locutus.io/php/array_chunk/
+    // original by: Carlos R. L. Rodrigues (https://www.jsfromhell.com)
+    // improved by: Brett Zamir (https://brett-zamir.me)
+    //      note 1: Important note: Per the ECMAScript specification,
+    //      note 1: objects may not always iterate in a predictable order
+    //   example 1: array_chunk(['Kevin', 'van', 'Zonneveld'], 2)
     //   returns 1: [['Kevin', 'van'], ['Zonneveld']]
-    //   example 2: array_chunk(['Kevin', 'van', 'Zonneveld'], 2, true);
+    //   example 2: array_chunk(['Kevin', 'van', 'Zonneveld'], 2, true)
     //   returns 2: [{0:'Kevin', 1:'van'}, {2: 'Zonneveld'}]
-    //   example 3: array_chunk({1:'Kevin', 2:'van', 3:'Zonneveld'}, 2);
+    //   example 3: array_chunk({1:'Kevin', 2:'van', 3:'Zonneveld'}, 2)
     //   returns 3: [['Kevin', 'van'], ['Zonneveld']]
-    //   example 4: array_chunk({1:'Kevin', 2:'van', 3:'Zonneveld'}, 2, true);
+    //   example 4: array_chunk({1:'Kevin', 2:'van', 3:'Zonneveld'}, 2, true)
     //   returns 4: [{1: 'Kevin', 2: 'van'}, {3: 'Zonneveld'}]
-
-
-    var x, p = '',
-            i = 0,
-            c = -1,
-            l = input.length || 0,
-            n = []
-
     if (size < 1) {
-        return null
+        return null;
     }
-
-    if (Object.prototype.toString.call(input) === '[object Array]') {
-        if (preserve_keys) {
-            while (i < l) {
-                (x = i % size) ? n[c][i] = input[i] : n[++c] = {}, n[c][i] = input[i]
-                i++
+    const keepKeys = Boolean(preserveKeys);
+    if (Array.isArray(input)) {
+        if (keepKeys) {
+            const chunks = [];
+            for (const [i, value] of input.entries()) {
+                const chunkIndex = Math.floor(i / size);
+                if (!chunks[chunkIndex]) {
+                    chunks[chunkIndex] = {};
+                }
+                chunks[chunkIndex][String(i)] = value;
             }
-        } else {
-            while (i < l) {
-                (x = i % size) ? n[c][x] = input[i] : n[++c] = [input[i]]
-                i++
-            }
+            return chunks;
         }
-    } else {
-        if (preserve_keys) {
-            for (p in input) {
-                if (input.hasOwnProperty(p)) {
-                    (x = i % size) ? n[c][p] = input[p] : n[++c] = {}, n[c][p] = input[p]
-                    i++
+        else {
+            const chunks = [];
+            for (const [i, value] of input.entries()) {
+                const chunkIndex = Math.floor(i / size);
+                if (!chunks[chunkIndex]) {
+                    chunks[chunkIndex] = [];
                 }
+                chunks[chunkIndex].push(value);
             }
-        } else {
-            for (p in input) {
-                if (input.hasOwnProperty(p)) {
-                    (x = i % size) ? n[c][x] = input[p] : n[++c] = [input[p]]
-                    i++
-                }
-            }
+            return chunks;
         }
     }
-    return n
+    else {
+        const inputEntries = Object.entries(input);
+        if (keepKeys) {
+            const chunks = [];
+            for (const [i, [key, value]] of inputEntries.entries()) {
+                const chunkIndex = Math.floor(i / size);
+                if (!chunks[chunkIndex]) {
+                    chunks[chunkIndex] = {};
+                }
+                chunks[chunkIndex][key] = value;
+            }
+            return chunks;
+        }
+        else {
+            const chunks = [];
+            for (const [i, [, value]] of inputEntries.entries()) {
+                const chunkIndex = Math.floor(i / size);
+                if (!chunks[chunkIndex]) {
+                    chunks[chunkIndex] = [];
+                }
+                chunks[chunkIndex].push(value);
+            }
+            return chunks;
+        }
+    }
 }

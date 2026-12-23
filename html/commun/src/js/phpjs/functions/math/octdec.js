@@ -1,10 +1,9 @@
-function octdec(oct_string) {
-    //  discuss at: http://phpjs.org/functions/octdec/
-    // original by: Philippe Baumann
-    //   example 1: octdec('77');
-    //   returns 1: 63
-
-    oct_string = (oct_string + '')
-            .replace(/[^0-7]/gi, '')
-    return parseInt(oct_string, 8)
+export function octdec(octString) {
+    //      discuss at: https://locutus.io/php/octdec/
+    // parity verified: PHP 8.3
+    //     original by: Philippe Baumann
+    //       example 1: octdec('77')
+    //       returns 1: 63
+    octString = (octString + '').replace(/[^0-7]/gi, '');
+    return parseInt(octString, 8);
 }

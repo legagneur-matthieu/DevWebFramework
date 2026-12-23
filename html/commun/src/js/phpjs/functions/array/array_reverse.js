@@ -1,42 +1,31 @@
-function array_reverse(array, preserve_keys) {
-    //  discuss at: http://phpjs.org/functions/array_reverse/
-    // original by: Kevin van Zonneveld (http://kevin.vanzonneveld.net)
+import { toPhpArrayObject } from "../_helpers/_phpTypes.js";
+export function array_reverse(array, preserveKeys) {
+    //  discuss at: https://locutus.io/php/array_reverse/
+    // original by: Kevin van Zonneveld (https://kvz.io)
     // improved by: Karol Kowalski
-    //   example 1: array_reverse( [ 'php', '4.0', ['green', 'red'] ], true);
-    //   returns 1: { 2: ['green', 'red'], 1: 4, 0: 'php'}
-
-    var isArray = Object.prototype.toString.call(array) === '[object Array]',
-            tmp_arr = preserve_keys ? {} : [],
-            key
-
-    if (isArray && !preserve_keys) {
-        return array.slice(0)
-                .reverse()
+    //   example 1: array_reverse( [ 'php', '4.0', ['green', 'red'] ], true)
+    //   returns 1: { 2: ['green', 'red'], 1: '4.0', 0: 'php'}
+    const preserve = preserveKeys === true;
+    let result;
+    if (Array.isArray(array) && !preserve) {
+        result = array.slice(0).reverse();
     }
-
-    if (preserve_keys) {
-        var keys = []
-        for (key in array) {
-            // if (array.hasOwnProperty(key)) {
-            keys.push(key)
-            // }
+    else {
+        const source = toPhpArrayObject(array);
+        if (preserve) {
+            const keys = Object.keys(source);
+            const reversed = {};
+            for (let index = keys.length - 1; index >= 0; index -= 1) {
+                const key = keys[index];
+                if (typeof key === 'string') {
+                    reversed[key] = source[key];
+                }
+            }
+            result = reversed;
         }
-
-        var i = keys.length
-        while (i--) {
-            key = keys[i]
-            // FIXME: don't rely on browsers keeping keys in insertion order
-            // it's implementation specific
-            // eg. the result will differ from expected in Google Chrome
-            tmp_arr[key] = array[key]
-        }
-    } else {
-        for (key in array) {
-            // if (array.hasOwnProperty(key)) {
-            tmp_arr.unshift(array[key])
-            // }
+        else {
+            result = Object.values(source).reverse();
         }
     }
-
-    return tmp_arr
+    return result;
 }

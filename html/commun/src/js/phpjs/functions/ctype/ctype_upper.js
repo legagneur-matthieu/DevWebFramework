@@ -1,16 +1,15 @@
-function ctype_upper(text) {
-    //  discuss at: http://phpjs.org/functions/ctype_upper/
-    // original by: Brett Zamir (http://brett-zamir.me)
-    //  depends on: setlocale
-    //   example 1: ctype_upper('AZ');
-    //   returns 1: true
-
+import { getCtypePattern } from "../_helpers/_ctypePattern.js";
+import { setlocale } from "../strings/setlocale.js";
+export function ctype_upper(text) {
+    //      discuss at: https://locutus.io/php/ctype_upper/
+    // parity verified: PHP 8.3
+    //     original by: Brett Zamir (https://brett-zamir.me)
+    //       example 1: ctype_upper('AZ')
+    //       returns 1: true
     if (typeof text !== 'string') {
-        return false
+        return false;
     }
-    // BEGIN REDUNDANT
-    // ensure setup of localization variables takes place
-    this.setlocale('LC_ALL', 0)
-    // END REDUNDANT
-    return text.search(this.php_js.locales[this.php_js.localeCategories.LC_CTYPE].LC_CTYPE.up) !== -1
+    setlocale('LC_ALL', 0);
+    const pattern = getCtypePattern('up');
+    return pattern instanceof RegExp ? pattern.test(text) : false;
 }

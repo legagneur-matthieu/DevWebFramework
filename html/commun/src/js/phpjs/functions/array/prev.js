@@ -1,45 +1,21 @@
-function prev(arr) {
-    //  discuss at: http://phpjs.org/functions/prev/
-    // original by: Brett Zamir (http://brett-zamir.me)
-    //        note: Uses global: php_js to store the array pointer
-    //   example 1: transport = ['foot', 'bike', 'car', 'plane'];
-    //   example 1: prev(transport);
-    //   returns 1: false
-
-    this.php_js = this.php_js || {}
-    this.php_js.pointers = this.php_js.pointers || []
-    var indexOf = function (value) {
-        for (var i = 0, length = this.length; i < length; i++) {
-            if (this[i] === value) {
-                return i
-            }
-        }
-        return -1
+import { getEntryAtCursor, getPointerState } from "../_helpers/_arrayPointers.js";
+export function prev(arr) {
+    //      discuss at: https://locutus.io/php/prev/
+    // parity verified: PHP 8.3
+    //     original by: Brett Zamir (https://brett-zamir.me)
+    //          note 1: Uses global: locutus to store the array pointer
+    //       example 1: var $transport = ['foot', 'bike', 'car', 'plane']
+    //       example 1: prev($transport)
+    //       returns 1: false
+    const state = getPointerState(arr, false);
+    if (!state || state.cursor === 0) {
+        return false;
     }
-    // END REDUNDANT
-    var pointers = this.php_js.pointers
-    if (!pointers.indexOf) {
-        pointers.indexOf = indexOf
+    const previousCursor = state.cursor - 1;
+    const entry = getEntryAtCursor(arr, previousCursor);
+    if (!entry) {
+        return false;
     }
-    var arrpos = pointers.indexOf(arr)
-    var cursor = pointers[arrpos + 1]
-    if (pointers.indexOf(arr) === -1 || cursor === 0) {
-        return false
-    }
-    if (Object.prototype.toString.call(arr) !== '[object Array]') {
-        var ct = 0
-        for (var k in arr) {
-            if (ct === cursor - 1) {
-                pointers[arrpos + 1] -= 1
-                return arr[k]
-            }
-            ct++
-        }
-        // Shouldn't reach here
-    }
-    if (arr.length === 0) {
-        return false
-    }
-    pointers[arrpos + 1] -= 1
-    return arr[pointers[arrpos + 1]]
+    state.setCursor(previousCursor);
+    return entry[1];
 }

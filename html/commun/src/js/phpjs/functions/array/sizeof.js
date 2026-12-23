@@ -1,11 +1,10 @@
-function sizeof(mixed_var, mode) {
-    //  discuss at: http://phpjs.org/functions/sizeof/
+import { count } from "../array/count.js";
+export function sizeof(mixedVar, mode) {
+    //  discuss at: https://locutus.io/php/sizeof/
     // original by: Philip Peterson
-    //  depends on: count
-    //   example 1: sizeof([[0,0],[0,-4]], 'COUNT_RECURSIVE');
+    //   example 1: sizeof([[0,0],[0,-4]], 'COUNT_RECURSIVE')
     //   returns 1: 6
-    //   example 2: sizeof({'one' : [1,2,3,4,5]}, 'COUNT_RECURSIVE');
+    //   example 2: sizeof({'one' : [1,2,3,4,5]}, 'COUNT_RECURSIVE')
     //   returns 2: 6
-
-    return this.count(mixed_var, mode)
+    return count(mixedVar, mode ?? 0);
 }

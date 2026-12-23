@@ -1,194 +1,186 @@
-function strftime(fmt, timestamp) {
-    //       discuss at: http://phpjs.org/functions/strftime/
-    //      original by: Blues (http://tech.bluesmoon.info/)
-    // reimplemented by: Brett Zamir (http://brett-zamir.me)
+import { getPhpLocaleGroup } from "../_helpers/_phpRuntimeState.js";
+import { setlocale } from "../strings/setlocale.js";
+const isStringArray = (value, key) => {
+    const candidate = value[key];
+    return Array.isArray(candidate) && candidate.every((item) => typeof item === 'string');
+};
+const isLcTime = (value) => isStringArray(value, 'a') &&
+    isStringArray(value, 'A') &&
+    isStringArray(value, 'b') &&
+    isStringArray(value, 'B') &&
+    isStringArray(value, 'p') &&
+    isStringArray(value, 'P') &&
+    typeof value.c === 'string' &&
+    typeof value.r === 'string' &&
+    typeof value.x === 'string' &&
+    typeof value.X === 'string';
+export function strftime(fmt, timestamp) {
+    //       discuss at: https://locutus.io/php/strftime/
+    //      original by: Blues (https://tech.bluesmoon.info/)
+    // reimplemented by: Brett Zamir (https://brett-zamir.me)
     //         input by: Alex
-    //      bugfixed by: Brett Zamir (http://brett-zamir.me)
-    //      improved by: Brett Zamir (http://brett-zamir.me)
-    //       depends on: setlocale
-    //             note: Uses global: php_js to store locale info
+    //      bugfixed by: Brett Zamir (https://brett-zamir.me)
+    //      improved by: Brett Zamir (https://brett-zamir.me)
+    //           note 1: Uses global: locutus to store locale info
     //        example 1: strftime("%A", 1062462400); // Return value will depend on date and locale
     //        returns 1: 'Tuesday'
-
-    this.php_js = this.php_js || {}
+    //      bugfixed by: Markus Marchewa
+    //        example 2: strftime('%F', 1577836800);
+    //        returns 2: '2020-01-01'
+    //        example 3: (() => {let e = process.env, tz = e.TZ; e.TZ = 'Europe/Vienna'; let r = strftime('%j', 1680307200); e.TZ = tz; return r;})();
+    //        returns 3: '091'
     // ensure setup of localization variables takes place
-    this.setlocale('LC_ALL', 0)
-    // END REDUNDANT
-    var phpjs = this.php_js
-
-    // BEGIN STATIC
-    var _xPad = function (x, pad, r) {
-        if (typeof r === 'undefined') {
-            r = 10
-        }
-        for (; parseInt(x, 10) < r && r > 1; r /= 10) {
-            x = pad.toString() + x
-        }
-        return x.toString()
+    setlocale('LC_ALL', 0);
+    const lcTimeBag = getPhpLocaleGroup('LC_TIME', 'LC_TIME');
+    if (!lcTimeBag || !isLcTime(lcTimeBag)) {
+        return '';
     }
-
-    var locale = phpjs.localeCategories.LC_TIME
-    var locales = phpjs.locales
-    var lc_time = locales[locale].LC_TIME
-
-    var _formats = {
+    const _xPad = function (x, pad, r = 10) {
+        for (; Number.parseInt(String(x), 10) < r && r > 1; r /= 10) {
+            x = String(pad) + x;
+        }
+        return String(x);
+    };
+    const lcTime = lcTimeBag;
+    const formats = {
         a: function (d) {
-            return lc_time.a[d.getDay()]
+            return lcTime.a[d.getDay()] ?? '';
         },
         A: function (d) {
-            return lc_time.A[d.getDay()]
+            return lcTime.A[d.getDay()] ?? '';
         },
         b: function (d) {
-            return lc_time.b[d.getMonth()]
+            return lcTime.b[d.getMonth()] ?? '';
         },
         B: function (d) {
-            return lc_time.B[d.getMonth()]
+            return lcTime.B[d.getMonth()] ?? '';
         },
         C: function (d) {
-            return _xPad(parseInt(d.getFullYear() / 100, 10), 0)
+            return _xPad(Number.parseInt(String(d.getFullYear() / 100), 10), 0);
         },
         d: ['getDate', '0'],
         e: ['getDate', ' '],
         g: function (d) {
-            return _xPad(parseInt(this.G(d) / 100, 10), 0)
+            const formatG = formats.G;
+            const isoYear = typeof formatG === 'function' ? Number(formatG(d)) : d.getFullYear();
+            return _xPad(Number.parseInt(String(isoYear / 100), 10), 0);
         },
         G: function (d) {
-            var y = d.getFullYear()
-            var V = parseInt(_formats.V(d), 10)
-            var W = parseInt(_formats.W(d), 10)
-
+            let y = d.getFullYear();
+            const formatV = formats.V;
+            const formatW = formats.W;
+            const V = typeof formatV === 'function' ? Number.parseInt(String(formatV(d)), 10) : 0;
+            const W = typeof formatW === 'function' ? Number.parseInt(String(formatW(d)), 10) : 0;
             if (W > V) {
-                y++
-            } else if (W === 0 && V >= 52) {
-                y--
+                y++;
             }
-
-            return y
+            else if (W === 0 && V >= 52) {
+                y--;
+            }
+            return y;
         },
         H: ['getHours', '0'],
         I: function (d) {
-            var I = d.getHours() % 12
-            return _xPad(I === 0 ? 12 : I, 0)
+            const I = d.getHours() % 12;
+            return _xPad(I === 0 ? 12 : I, 0);
         },
         j: function (d) {
-            var ms = d - new Date('' + d.getFullYear() + '/1/1 GMT')
-            // Line differs from Yahoo implementation which would be equivalent to replacing it here with:
-            ms += d.getTimezoneOffset() * 60000
-            // ms = new Date('' + d.getFullYear() + '/' + (d.getMonth()+1) + '/' + d.getDate() + ' GMT') - ms;
-            var doy = parseInt(ms / 60000 / 60 / 24, 10) + 1
-            return _xPad(doy, 0, 100)
+            // calculate the difference between the given date and the start of the year (in localtime), DST shifts may lead
+            // to deltas less than multiples of 24 hours (the day when DST starts has just 23 hours), compensate by adding
+            // the difference between timezone offsets (subtract since values are negative for positive offsets), e.g.:
+            // 2020-05-01 00:00:00 CEST, timezone +0200, offset -120
+            // 2020-01-01 00:00:00 CET , timezone +0100, offset  -60
+            const b = new Date(d.getFullYear(), 0);
+            const ms = d.getTime() - b.getTime() - (d.getTimezoneOffset() - b.getTimezoneOffset()) * 60000;
+            const doy = Number.parseInt(String(ms / 60000 / 60 / 24), 10) + 1;
+            return _xPad(doy, 0, 100);
         },
         k: ['getHours', '0'],
         // not in PHP, but implemented here (as in Yahoo)
         l: function (d) {
-            var l = d.getHours() % 12
-            return _xPad(l === 0 ? 12 : l, ' ')
+            const l = d.getHours() % 12;
+            return _xPad(l === 0 ? 12 : l, ' ');
         },
         m: function (d) {
-            return _xPad(d.getMonth() + 1, 0)
+            return _xPad(d.getMonth() + 1, 0);
         },
         M: ['getMinutes', '0'],
         p: function (d) {
-            return lc_time.p[d.getHours() >= 12 ? 1 : 0]
+            return lcTime.p[d.getHours() >= 12 ? 1 : 0] ?? '';
         },
         P: function (d) {
-            return lc_time.P[d.getHours() >= 12 ? 1 : 0]
+            return lcTime.P[d.getHours() >= 12 ? 1 : 0] ?? '';
         },
         s: function (d) {
             // Yahoo uses return parseInt(d.getTime()/1000, 10);
-            return Date.parse(d) / 1000
+            return d.getTime() / 1000;
         },
         S: ['getSeconds', '0'],
         u: function (d) {
-            var dow = d.getDay()
-            return ((dow === 0) ? 7 : dow)
+            const dow = d.getDay();
+            return dow === 0 ? 7 : dow;
         },
         U: function (d) {
-            var doy = parseInt(_formats.j(d), 10)
-            var rdow = 6 - d.getDay()
-            var woy = parseInt((doy + rdow) / 7, 10)
-            return _xPad(woy, 0)
+            const formatJ = formats.j;
+            const doy = typeof formatJ === 'function' ? Number.parseInt(String(formatJ(d)), 10) : 0;
+            const rdow = 6 - d.getDay();
+            const woy = Number.parseInt(String((doy + rdow) / 7), 10);
+            return _xPad(woy, 0);
         },
         V: function (d) {
-            var woy = parseInt(_formats.W(d), 10)
-            var dow1_1 = (new Date('' + d.getFullYear() + '/1/1'))
-                    .getDay()
+            const formatW = formats.W;
+            const formatV = formats.V;
+            const woy = typeof formatW === 'function' ? Number.parseInt(String(formatW(d)), 10) : 0;
+            const dow11 = new Date('' + d.getFullYear() + '/1/1').getDay();
             // First week is 01 and not 00 as in the case of %U and %W,
             // so we add 1 to the final result except if day 1 of the year
             // is a Monday (then %W returns 01).
             // We also need to subtract 1 if the day 1 of the year is
             // Friday-Sunday, so the resulting equation becomes:
-            var idow = woy + (dow1_1 > 4 || dow1_1 <= 1 ? 0 : 1)
-            if (idow === 53 && (new Date('' + d.getFullYear() + '/12/31'))
-                    .getDay() < 4) {
-                idow = 1
-            } else if (idow === 0) {
-                idow = _formats.V(new Date('' + (d.getFullYear() - 1) + '/12/31'))
+            let idow = woy + (dow11 > 4 || dow11 <= 1 ? 0 : 1);
+            if (idow === 53 && new Date('' + d.getFullYear() + '/12/31').getDay() < 4) {
+                idow = 1;
             }
-            return _xPad(idow, 0)
+            else if (idow === 0) {
+                idow = typeof formatV === 'function' ? Number(formatV(new Date('' + (d.getFullYear() - 1) + '/12/31'))) : 0;
+            }
+            return _xPad(idow, 0);
         },
         w: 'getDay',
         W: function (d) {
-            var doy = parseInt(_formats.j(d), 10)
-            var rdow = 7 - _formats.u(d)
-            var woy = parseInt((doy + rdow) / 7, 10)
-            return _xPad(woy, 0, 10)
+            const formatJ = formats.j;
+            const formatU = formats.u;
+            const doy = typeof formatJ === 'function' ? Number.parseInt(String(formatJ(d)), 10) : 0;
+            const rdow = 7 - (typeof formatU === 'function' ? Number(formatU(d)) : 0);
+            const woy = Number.parseInt(String((doy + rdow) / 7), 10);
+            return _xPad(woy, 0, 10);
         },
         y: function (d) {
-            return _xPad(d.getFullYear() % 100, 0)
+            return _xPad(d.getFullYear() % 100, 0);
         },
         Y: 'getFullYear',
         z: function (d) {
-            var o = d.getTimezoneOffset()
-            var H = _xPad(parseInt(Math.abs(o / 60), 10), 0)
-            var M = _xPad(o % 60, 0)
-            return (o > 0 ? '-' : '+') + H + M
+            const o = d.getTimezoneOffset();
+            const H = _xPad(Number.parseInt(String(Math.abs(o / 60)), 10), 0);
+            const M = _xPad(o % 60, 0);
+            return (o > 0 ? '-' : '+') + H + M;
         },
         Z: function (d) {
-            return d.toString()
-                    .replace(/^.*\(([^)]+)\)$/, '$1')
-            /*
-             // Yahoo's: Better?
-             var tz = d.toString().replace(/^.*:\d\d( GMT[+-]\d+)? \(?([A-Za-z ]+)\)?\d*$/, '$2').replace(/[a-z ]/g, '');
-             if(tz.length > 4) {
-             tz = Dt.formats.z(d);
-             }
-             return tz;
-             */
+            return d.toString().replace(/^.*\(([^)]+)\)$/, '$1');
         },
-        '%': function (d) {
-            return '%'
-        }
-    }
-    // END STATIC
-    /* Fix: Locale alternatives are supported though not documented in PHP; see http://linux.die.net/man/3/strptime
-     Ec
-     EC
-     Ex
-     EX
-     Ey
-     EY
-     Od or Oe
-     OH
-     OI
-     Om
-     OM
-     OS
-     OU
-     Ow
-     OW
-     Oy
-     */
-
-    var _date = ((typeof timestamp === 'undefined') ? new Date() : // Not provided
-            (typeof timestamp === 'object') ? new Date(timestamp) : // Javascript Date()
-            new Date(timestamp * 1000) // PHP API expects UNIX timestamp (auto-convert to int)
-            )
-
-    var _aggregates = {
+        '%': function () {
+            return '%';
+        },
+    };
+    const _date = typeof timestamp === 'undefined'
+        ? new Date()
+        : timestamp instanceof Date
+            ? new Date(timestamp)
+            : new Date(Number(timestamp) * 1000);
+    const aggregates = {
         c: 'locale',
         D: '%m/%d/%y',
-        F: '%y-%m-%d',
+        F: '%Y-%m-%d',
         h: '%b',
         n: '\n',
         r: 'locale',
@@ -196,30 +188,34 @@ function strftime(fmt, timestamp) {
         t: '\t',
         T: '%H:%M:%S',
         x: 'locale',
-        X: 'locale'
-    }
-
+        X: 'locale',
+    };
     // First replace aggregates (run in a loop because an agg may be made up of other aggs)
     while (fmt.match(/%[cDFhnrRtTxX]/)) {
-        fmt = fmt.replace(/%([cDFhnrRtTxX])/g, function (m0, m1) {
-            var f = _aggregates[m1]
-            return (f === 'locale' ? lc_time[m1] : f)
-        })
+        fmt = fmt.replace(/%([cDFhnrRtTxX])/g, function (_m0, m1) {
+            const f = aggregates[m1];
+            if (f === undefined) {
+                return m1;
+            }
+            return f === 'locale' ? String(lcTime[m1] ?? '') : f;
+        });
     }
-
     // Now replace formats - we need a closure so that the date object gets passed through
-    var str = fmt.replace(/%([aAbBCdegGHIjklmMpPsSuUVwWyYzZ%])/g, function (m0, m1) {
-        var f = _formats[m1]
+    const str = fmt.replace(/%([aAbBCdegGHIjklmMpPsSuUVwWyYzZ%])/g, function (_m0, m1) {
+        const f = formats[m1];
         if (typeof f === 'string') {
-            return _date[f]()
-        } else if (typeof f === 'function') {
-            return f(_date)
-        } else if (typeof f === 'object' && typeof f[0] === 'string') {
-            return _xPad(_date[f[0]](), f[1])
-        } else {
-            // Shouldn't reach here
-            return m1
+            return String(_date[f]());
         }
-    })
-    return str
+        else if (typeof f === 'function') {
+            return String(f(_date));
+        }
+        else if (Array.isArray(f) && typeof f[0] === 'string') {
+            return _xPad(_date[f[0]](), f[1]);
+        }
+        else {
+            // Shouldn't reach here
+            return m1;
+        }
+    });
+    return str;
 }

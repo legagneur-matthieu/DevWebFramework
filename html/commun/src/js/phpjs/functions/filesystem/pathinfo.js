@@ -1,141 +1,114 @@
-function pathinfo(path, options) {
-    //  discuss at: http://phpjs.org/functions/pathinfo/
+import { basename } from "../filesystem/basename.js";
+export function pathinfo(path, options) {
+    //  discuss at: https://locutus.io/php/pathinfo/
     // original by: Nate
-    //  revised by: Kevin van Zonneveld (http://kevin.vanzonneveld.net)
-    // improved by: Brett Zamir (http://brett-zamir.me)
+    //  revised by: Kevin van Zonneveld (https://kvz.io)
+    // improved by: Brett Zamir (https://brett-zamir.me)
     // improved by: Dmitry Gorelenkov
     //    input by: Timo
-    //        note: Inspired by actual PHP source: php5-5.2.6/ext/standard/string.c line #1559
-    //        note: The way the bitwise arguments are handled allows for greater flexibility
-    //        note: & compatability. We might even standardize this code and use a similar approach for
-    //        note: other bitwise PHP functions
-    //        note: php.js tries very hard to stay away from a core.js file with global dependencies, because we like
-    //        note: that you can just take a couple of functions and be on your way.
-    //        note: But by way we implemented this function, if you want you can still declare the PATHINFO_*
-    //        note: yourself, and then you can use: pathinfo('/www/index.html', PATHINFO_BASENAME | PATHINFO_EXTENSION);
-    //        note: which makes it fully compliant with PHP syntax.
-    //  depends on: basename
-    //   example 1: pathinfo('/www/htdocs/index.html', 1);
+    //      note 1: Inspired by actual PHP source: php5-5.2.6/ext/standard/string.c line #1559
+    //      note 1: The way the bitwise arguments are handled allows for greater flexibility
+    //      note 1: & compatability. We might even standardize this
+    //      note 1: code and use a similar approach for
+    //      note 1: other bitwise PHP functions
+    //      note 1: Locutus tries very hard to stay away from a core.js
+    //      note 1: file with global dependencies, because we like
+    //      note 1: that you can just take a couple of functions and be on your way.
+    //      note 1: But by way we implemented this function,
+    //      note 1: if you want you can still declare the PATHINFO_*
+    //      note 1: yourself, and then you can use:
+    //      note 1: pathinfo('/www/index.html', PATHINFO_BASENAME | PATHINFO_EXTENSION);
+    //      note 1: which makes it fully compliant with PHP syntax.
+    //   example 1: pathinfo('/www/htdocs/index.html', 1)
     //   returns 1: '/www/htdocs'
-    //   example 2: pathinfo('/www/htdocs/index.html', 'PATHINFO_BASENAME');
+    //   example 2: pathinfo('/www/htdocs/index.html', 'PATHINFO_BASENAME')
     //   returns 2: 'index.html'
-    //   example 3: pathinfo('/www/htdocs/index.html', 'PATHINFO_EXTENSION');
+    //   example 3: pathinfo('/www/htdocs/index.html', 'PATHINFO_EXTENSION')
     //   returns 3: 'html'
-    //   example 4: pathinfo('/www/htdocs/index.html', 'PATHINFO_FILENAME');
+    //   example 4: pathinfo('/www/htdocs/index.html', 'PATHINFO_FILENAME')
     //   returns 4: 'index'
-    //   example 5: pathinfo('/www/htdocs/index.html', 2 | 4);
+    //   example 5: pathinfo('/www/htdocs/index.html', 2 | 4)
     //   returns 5: {basename: 'index.html', extension: 'html'}
-    //   example 6: pathinfo('/www/htdocs/index.html', 'PATHINFO_ALL');
+    //   example 6: pathinfo('/www/htdocs/index.html', 'PATHINFO_ALL')
     //   returns 6: {dirname: '/www/htdocs', basename: 'index.html', extension: 'html', filename: 'index'}
-    //   example 7: pathinfo('/www/htdocs/index.html');
+    //   example 7: pathinfo('/www/htdocs/index.html')
     //   returns 7: {dirname: '/www/htdocs', basename: 'index.html', extension: 'html', filename: 'index'}
-
-    var opt = '',
-            real_opt = '',
-            optName = '',
-            optTemp = 0,
-            tmp_arr = {},
-            cnt = 0,
-            i = 0
-    var have_basename = false,
-            have_extension = false,
-            have_filename = false
-
+    const tmpArr = {};
+    let basenameValue = null;
+    let extensionValue = null;
+    let filenameValue = null;
     // Input defaulting & sanitation
     if (!path) {
-        return false
+        return false;
     }
-    if (!options) {
-        options = 'PATHINFO_ALL'
-    }
-
+    const optionsInput = options ?? 'PATHINFO_ALL';
     // Initialize binary arguments. Both the string & integer (constant) input is
     // allowed
-    var OPTS = {
-        'PATHINFO_DIRNAME': 1,
-        'PATHINFO_BASENAME': 2,
-        'PATHINFO_EXTENSION': 4,
-        'PATHINFO_FILENAME': 8,
-        'PATHINFO_ALL': 0
+    const OPTS = {
+        PATHINFO_DIRNAME: 1,
+        PATHINFO_BASENAME: 2,
+        PATHINFO_EXTENSION: 4,
+        PATHINFO_FILENAME: 8,
+        PATHINFO_ALL: 15,
+    };
+    let resolvedOptions = 0;
+    if (typeof optionsInput === 'number') {
+        resolvedOptions = optionsInput;
     }
-    // PATHINFO_ALL sums up all previously defined PATHINFOs (could just pre-calculate)
-    for (optName in OPTS) {
-        if (OPTS.hasOwnProperty(optName)) {
-            OPTS.PATHINFO_ALL = OPTS.PATHINFO_ALL | OPTS[optName]
-        }
-    }
-    if (typeof options !== 'number') {
-        // Allow for a single string or an array of string flags
-        options = [].concat(options)
-        for (i = 0; i < options.length; i++) {
-            // Resolve string input to bitwise e.g. 'PATHINFO_EXTENSION' becomes 4
-            if (OPTS[options[i]]) {
-                optTemp = optTemp | OPTS[options[i]]
+    else {
+        const optionList = Array.isArray(optionsInput) ? optionsInput : [optionsInput];
+        for (const option of optionList) {
+            const flag = OPTS[option];
+            if (flag) {
+                resolvedOptions = resolvedOptions | flag;
             }
         }
-        options = optTemp
     }
-
     // Internal Functions
-    var __getExt = function (path) {
-        var str = path + ''
-        var dotP = str.lastIndexOf('.') + 1
-        return !dotP ? false : dotP !== str.length ? str.substr(dotP) : ''
-    }
-
+    const _getExt = function (pathValue) {
+        const str = pathValue + '';
+        const dotP = str.lastIndexOf('.') + 1;
+        return !dotP ? false : dotP !== str.length ? str.substr(dotP) : '';
+    };
     // Gather path infos
-    if (options & OPTS.PATHINFO_DIRNAME) {
-        var dirName = path.replace(/\\/g, '/')
-                .replace(/\/[^\/]*\/?$/, '') // dirname
-        tmp_arr.dirname = dirName === path ? '.' : dirName
+    if (resolvedOptions & OPTS.PATHINFO_DIRNAME) {
+        const dirName = path.replace(/\\/g, '/').replace(/\/[^/]*\/?$/, ''); // dirname
+        tmpArr.dirname = dirName === path ? '.' : dirName;
     }
-
-    if (options & OPTS.PATHINFO_BASENAME) {
-        if (false === have_basename) {
-            have_basename = this.basename(path)
+    if (resolvedOptions & OPTS.PATHINFO_BASENAME) {
+        if (basenameValue === null) {
+            basenameValue = basename(path);
         }
-        tmp_arr.basename = have_basename
+        tmpArr.basename = basenameValue;
     }
-
-    if (options & OPTS.PATHINFO_EXTENSION) {
-        if (false === have_basename) {
-            have_basename = this.basename(path)
+    if (resolvedOptions & OPTS.PATHINFO_EXTENSION) {
+        if (basenameValue === null) {
+            basenameValue = basename(path);
         }
-        if (false === have_extension) {
-            have_extension = __getExt(have_basename)
+        if (extensionValue === null) {
+            extensionValue = _getExt(basenameValue);
         }
-        if (false !== have_extension) {
-            tmp_arr.extension = have_extension
+        if (extensionValue !== false) {
+            tmpArr.extension = extensionValue;
         }
     }
-
-    if (options & OPTS.PATHINFO_FILENAME) {
-        if (false === have_basename) {
-            have_basename = this.basename(path)
+    if (resolvedOptions & OPTS.PATHINFO_FILENAME) {
+        if (basenameValue === null) {
+            basenameValue = basename(path);
         }
-        if (false === have_extension) {
-            have_extension = __getExt(have_basename)
+        if (extensionValue === null) {
+            extensionValue = _getExt(basenameValue);
         }
-        if (false === have_filename) {
-            have_filename = have_basename.slice(0, have_basename.length - (have_extension ? have_extension.length + 1 :
-                    have_extension === false ? 0 : 1))
+        if (filenameValue === null) {
+            filenameValue = basenameValue.slice(0, basenameValue.length - (extensionValue ? extensionValue.length + 1 : extensionValue === false ? 0 : 1));
         }
-
-        tmp_arr.filename = have_filename
+        tmpArr.filename = filenameValue;
     }
-
     // If array contains only 1 element: return string
-    cnt = 0
-    for (opt in tmp_arr) {
-        if (tmp_arr.hasOwnProperty(opt)) {
-            cnt++
-            real_opt = opt
-        }
+    const values = Object.values(tmpArr).filter((value) => typeof value === 'string');
+    if (values.length === 1) {
+        return values[0] ?? '';
     }
-    if (cnt === 1) {
-        return tmp_arr[real_opt]
-    }
-
     // Return full-blown array
-    return tmp_arr
+    return tmpArr;
 }

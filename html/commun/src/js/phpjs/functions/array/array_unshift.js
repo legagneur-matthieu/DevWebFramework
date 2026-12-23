@@ -1,17 +1,14 @@
-function array_unshift(array) {
-    //  discuss at: http://phpjs.org/functions/array_unshift/
-    // original by: Kevin van Zonneveld (http://kevin.vanzonneveld.net)
+export function array_unshift(array, ...values) {
+    //  discuss at: https://locutus.io/php/array_unshift/
+    // original by: Kevin van Zonneveld (https://kvz.io)
     // improved by: Martijn Wieringa
     // improved by: jmweb
-    //        note: Currently does not handle objects
-    //   example 1: array_unshift(['van', 'Zonneveld'], 'Kevin');
+    //      note 1: Currently does not handle objects
+    //   example 1: array_unshift(['van', 'Zonneveld'], 'Kevin')
     //   returns 1: 3
-
-    var i = arguments.length
-
-    while (--i !== 0) {
-        arguments[0].unshift(arguments[i])
+    const reversedValues = values.slice().reverse();
+    for (const value of reversedValues) {
+        array.unshift(value);
     }
-
-    return arguments[0].length
+    return array.length;
 }

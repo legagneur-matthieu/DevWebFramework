@@ -1,156 +1,205 @@
-function var_dump() {
-    //  discuss at: http://phpjs.org/functions/var_dump/
-    // original by: Brett Zamir (http://brett-zamir.me)
+const visitedObjects = new Map(); // Initialize a map to track visited objects
+import { getPhpObjectEntry } from "../_helpers/_phpRuntimeState.js";
+import { toPhpArrayObject } from "../_helpers/_phpTypes.js";
+import { echo } from "../strings/echo.js";
+const hasNodeName = (value) => {
+    return typeof value === 'object' && value !== null && 'nodeName' in value;
+};
+const isLocutusResource = (value, getFuncName) => {
+    if (typeof value !== 'object' || value === null || !('var_dump' in value) || !('constructor' in value)) {
+        return false;
+    }
+    const maybeResource = value;
+    const varDump = getPhpObjectEntry(maybeResource, 'var_dump');
+    const constructorValue = getPhpObjectEntry(maybeResource, 'constructor');
+    return (typeof varDump === 'function' &&
+        typeof constructorValue === 'function' &&
+        getFuncName(constructorValue) === 'LOCUTUS_Resource');
+};
+export function var_dump(...args) {
+    //  discuss at: https://locutus.io/php/var_dump/
+    // original by: Brett Zamir (https://brett-zamir.me)
     // improved by: Zahlii
-    // improved by: Brett Zamir (http://brett-zamir.me)
-    //  depends on: echo
-    //        note: For returning a string, use var_export() with the second argument set to true
-    //        test: skip
-    //   example 1: var_dump(1);
+    // improved by: Brett Zamir (https://brett-zamir.me)
+    //      note 1: For returning a string, use var_export() with the second argument set to true
+    //   example 1: var_dump(1)
     //   returns 1: 'int(1)'
-
-    var output = '',
-            pad_char = ' ',
-            pad_val = 4,
-            lgth = 0,
-            i = 0
-
-    var _getFuncName = function (fn) {
-        var name = (/\W*function\s+([\w\$]+)\s*\(/)
-                .exec(fn)
+    //   example 2: const simpleCircular = {}
+    //   example 2: simpleCircular.self = simpleCircular
+    //   example 2: var_dump(simpleCircular)
+    //   returns 2: 'array(1) {\n    [self] =>\n    Circular Reference Detected\n}\n'
+    let output = '';
+    const padChar = ' ';
+    const padVal = 4;
+    const _getFuncName = function (fn) {
+        const name = /\W*function\s+([\w$]+)\s*\(/.exec(fn.toString());
         if (!name) {
-            return '(Anonymous)'
+            return '(Anonymous)';
         }
-        return name[1]
-    }
-
-    var _repeat_char = function (len, pad_char) {
-        var str = ''
-        for (var i = 0; i < len; i++) {
-            str += pad_char
+        return name[1] ?? '(Anonymous)';
+    };
+    const _repeatChar = function (len, padCharacter) {
+        let str = '';
+        for (let i = 0; i < len; i++) {
+            str += padCharacter;
         }
-        return str
-    }
-    var _getInnerVal = function (val, thick_pad) {
-        var ret = ''
+        return str;
+    };
+    const _getInnerVal = function (val, thickPad) {
+        let ret = '';
         if (val === null) {
-            ret = 'NULL'
-        } else if (typeof val === 'boolean') {
-            ret = 'bool(' + val + ')'
-        } else if (typeof val === 'string') {
-            ret = 'string(' + val.length + ') "' + val + '"'
-        } else if (typeof val === 'number') {
-            if (parseFloat(val) == parseInt(val, 10)) {
-                ret = 'int(' + val + ')'
-            } else {
-                ret = 'float(' + val + ')'
+            ret = 'NULL';
+        }
+        else if (typeof val === 'boolean') {
+            ret = 'bool(' + val + ')';
+        }
+        else if (typeof val === 'string') {
+            ret = 'string(' + val.length + ') "' + val + '"';
+        }
+        else if (typeof val === 'number') {
+            if (Number.isInteger(val)) {
+                ret = 'int(' + val + ')';
+            }
+            else {
+                ret = 'float(' + val + ')';
             }
         }
-        // The remaining are not PHP behavior because these values only exist in this exact form in JavaScript
         else if (typeof val === 'undefined') {
-            ret = 'undefined'
-        } else if (typeof val === 'function') {
-            var funcLines = val.toString()
-                    .split('\n')
-            ret = ''
-            for (var i = 0, fll = funcLines.length; i < fll; i++) {
-                ret += (i !== 0 ? '\n' + thick_pad : '') + funcLines[i]
+            // The remaining are not PHP behavior because these values
+            // only exist in this exact form in JavaScript
+            ret = 'undefined';
+        }
+        else if (typeof val === 'function') {
+            const funcLines = val.toString().split('\n');
+            ret = '';
+            for (let i = 0, fll = funcLines.length; i < fll; i++) {
+                const line = funcLines[i] ?? '';
+                ret += (i !== 0 ? '\n' + thickPad : '') + line;
             }
-        } else if (val instanceof Date) {
-            ret = 'Date(' + val + ')'
-        } else if (val instanceof RegExp) {
-            ret = 'RegExp(' + val + ')'
-        } else if (val.nodeName) {
+        }
+        else if (val instanceof Date) {
+            ret = 'Date(' + val + ')';
+        }
+        else if (val instanceof RegExp) {
+            ret = 'RegExp(' + val + ')';
+        }
+        else if (hasNodeName(val)) {
             // Different than PHP's DOMElement
             switch (val.nodeType) {
                 case 1:
-                    if (typeof val.namespaceURI === 'undefined' || val.namespaceURI === 'http://www.w3.org/1999/xhtml') {
+                    if (typeof val.namespaceURI === 'undefined' || val.namespaceURI === 'https://www.w3.org/1999/xhtml') {
                         // Undefined namespace could be plain XML, but namespaceURI not widely supported
-                        ret = 'HTMLElement("' + val.nodeName + '")'
-                    } else {
-                        ret = 'XML Element("' + val.nodeName + '")'
+                        ret = 'HTMLElement("' + val.nodeName + '")';
                     }
-                    break
+                    else {
+                        ret = 'XML Element("' + val.nodeName + '")';
+                    }
+                    break;
                 case 2:
-                    ret = 'ATTRIBUTE_NODE(' + val.nodeName + ')'
-                    break
+                    ret = 'ATTRIBUTE_NODE(' + val.nodeName + ')';
+                    break;
                 case 3:
-                    ret = 'TEXT_NODE(' + val.nodeValue + ')'
-                    break
+                    ret = 'TEXT_NODE(' + val.nodeValue + ')';
+                    break;
                 case 4:
-                    ret = 'CDATA_SECTION_NODE(' + val.nodeValue + ')'
-                    break
+                    ret = 'CDATA_SECTION_NODE(' + val.nodeValue + ')';
+                    break;
                 case 5:
-                    ret = 'ENTITY_REFERENCE_NODE'
-                    break
+                    ret = 'ENTITY_REFERENCE_NODE';
+                    break;
                 case 6:
-                    ret = 'ENTITY_NODE'
-                    break
+                    ret = 'ENTITY_NODE';
+                    break;
                 case 7:
-                    ret = 'PROCESSING_INSTRUCTION_NODE(' + val.nodeName + ':' + val.nodeValue + ')'
-                    break
+                    ret = 'PROCESSING_INSTRUCTION_NODE(' + val.nodeName + ':' + val.nodeValue + ')';
+                    break;
                 case 8:
-                    ret = 'COMMENT_NODE(' + val.nodeValue + ')'
-                    break
+                    ret = 'COMMENT_NODE(' + val.nodeValue + ')';
+                    break;
                 case 9:
-                    ret = 'DOCUMENT_NODE'
-                    break
+                    ret = 'DOCUMENT_NODE';
+                    break;
                 case 10:
-                    ret = 'DOCUMENT_TYPE_NODE'
-                    break
+                    ret = 'DOCUMENT_TYPE_NODE';
+                    break;
                 case 11:
-                    ret = 'DOCUMENT_FRAGMENT_NODE'
-                    break
+                    ret = 'DOCUMENT_FRAGMENT_NODE';
+                    break;
                 case 12:
-                    ret = 'NOTATION_NODE'
-                    break
+                    ret = 'NOTATION_NODE';
+                    break;
             }
         }
-        return ret
-    }
-
-    var _formatArray = function (obj, cur_depth, pad_val, pad_char) {
-        var someProp = ''
-        if (cur_depth > 0) {
-            cur_depth++
+        return ret;
+    };
+    const _formatArray = function (obj, curDepth, padVal, padChar, visitedObjectMap) {
+        if (curDepth > 0) {
+            curDepth++;
         }
-
-        var base_pad = _repeat_char(pad_val * (cur_depth - 1), pad_char)
-        var thick_pad = _repeat_char(pad_val * (cur_depth + 1), pad_char)
-        var str = ''
-        var val = ''
-
+        const basePad = _repeatChar(padVal * (curDepth - 1), padChar);
+        const thickPad = _repeatChar(padVal * (curDepth + 1), padChar);
+        let str = '';
+        let val = '';
         if (typeof obj === 'object' && obj !== null) {
-            if (obj.constructor && _getFuncName(obj.constructor) === 'PHPJS_Resource') {
-                return obj.var_dump()
+            if (visitedObjectMap.has(obj)) {
+                // Circular reference detected, return a placeholder or a message
+                return 'Circular Reference Detected\n';
             }
-            lgth = 0
-            for (someProp in obj) {
-                lgth++
+            else {
+                // Mark this object as visited by adding it to the map
+                visitedObjectMap.set(obj, true);
             }
-            str += 'array(' + lgth + ') {\n'
-            for (var key in obj) {
-                var objVal = obj[key]
-                if (typeof objVal === 'object' && objVal !== null && !(objVal instanceof Date) && !(objVal instanceof RegExp) &&
-                        !objVal.nodeName) {
-                    str += thick_pad + '[' + key + '] =>\n' + thick_pad + _formatArray(objVal, cur_depth + 1, pad_val,
-                            pad_char)
-                } else {
-                    val = _getInnerVal(objVal, thick_pad)
-                    str += thick_pad + '[' + key + '] =>\n' + thick_pad + val + '\n'
+            if (isLocutusResource(obj, _getFuncName)) {
+                return obj.var_dump();
+            }
+            let lgth = 0;
+            const objRecord = toPhpArrayObject(obj);
+            for (const someProp in objRecord) {
+                if (Object.hasOwn(objRecord, someProp)) {
+                    lgth++;
                 }
             }
-            str += base_pad + '}\n'
-        } else {
-            str = _getInnerVal(obj, thick_pad)
+            str += 'array(' + lgth + ') {\n';
+            for (const key in objRecord) {
+                if (!Object.hasOwn(objRecord, key)) {
+                    continue;
+                }
+                const objVal = objRecord[key];
+                if (typeof objVal === 'object' &&
+                    objVal !== null &&
+                    !(objVal instanceof Date) &&
+                    !(objVal instanceof RegExp) &&
+                    !hasNodeName(objVal)) {
+                    str += thickPad;
+                    str += '[';
+                    str += key;
+                    str += '] =>\n';
+                    str += thickPad;
+                    str += _formatArray(objVal, curDepth + 1, padVal, padChar, visitedObjectMap);
+                }
+                else {
+                    val = _getInnerVal(objVal, thickPad);
+                    str += thickPad;
+                    str += '[';
+                    str += key;
+                    str += '] =>\n';
+                    str += thickPad;
+                    str += val;
+                    str += '\n';
+                }
+            }
+            str += basePad + '}\n';
         }
-        return str
+        else {
+            str = _getInnerVal(obj, thickPad);
+        }
+        return str;
+    };
+    output = _formatArray(args[0], 0, padVal, padChar, visitedObjects);
+    for (let i = 1; i < args.length; i++) {
+        output += '\n' + _formatArray(args[i], 0, padVal, padChar, visitedObjects);
     }
-
-    output = _formatArray(arguments[0], 0, pad_val, pad_char)
-    for (i = 1; i < arguments.length; i++) {
-        output += '\n' + _formatArray(arguments[i], 0, pad_val, pad_char)
-    }
-
-    this.echo(output)
+    echo(output);
+    // Not how PHP does it, but helps us test:
+    return output;
 }

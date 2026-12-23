@@ -1,53 +1,29 @@
-function end(arr) {
-    //  discuss at: http://phpjs.org/functions/end/
-    // original by: Kevin van Zonneveld (http://kevin.vanzonneveld.net)
+import { getArrayLikeLength, getEntryAtCursor, getPointerState } from "../_helpers/_arrayPointers.js";
+export function end(arr) {
+    //  discuss at: https://locutus.io/php/end/
+    // original by: Kevin van Zonneveld (https://kvz.io)
     // bugfixed by: Legaev Andrey
     //  revised by: J A R
-    //  revised by: Brett Zamir (http://brett-zamir.me)
-    // improved by: Kevin van Zonneveld (http://kevin.vanzonneveld.net)
-    // improved by: Kevin van Zonneveld (http://kevin.vanzonneveld.net)
-    //        note: Uses global: php_js to store the array pointer
-    //   example 1: end({0: 'Kevin', 1: 'van', 2: 'Zonneveld'});
+    //  revised by: Brett Zamir (https://brett-zamir.me)
+    // improved by: Kevin van Zonneveld (https://kvz.io)
+    // improved by: Kevin van Zonneveld (https://kvz.io)
+    //      note 1: Uses global: locutus to store the array pointer
+    //   example 1: end({0: 'Kevin', 1: 'van', 2: 'Zonneveld'})
     //   returns 1: 'Zonneveld'
-    //   example 2: end(['Kevin', 'van', 'Zonneveld']);
+    //   example 2: end(['Kevin', 'van', 'Zonneveld'])
     //   returns 2: 'Zonneveld'
-
-    this.php_js = this.php_js || {}
-    this.php_js.pointers = this.php_js.pointers || []
-    var indexOf = function (value) {
-        for (var i = 0, length = this.length; i < length; i++) {
-            if (this[i] === value) {
-                return i
-            }
-        }
-        return -1
+    const state = getPointerState(arr, true);
+    if (!state) {
+        return false;
     }
-    // END REDUNDANT
-    var pointers = this.php_js.pointers
-    if (!pointers.indexOf) {
-        pointers.indexOf = indexOf
+    const lastIndex = getArrayLikeLength(arr) - 1;
+    if (lastIndex < 0) {
+        return false;
     }
-    if (pointers.indexOf(arr) === -1) {
-        pointers.push(arr, 0)
+    const entry = getEntryAtCursor(arr, lastIndex);
+    if (!entry) {
+        return false;
     }
-    var arrpos = pointers.indexOf(arr)
-    if (Object.prototype.toString.call(arr) !== '[object Array]') {
-        var ct = 0
-        var val
-        for (var k in arr) {
-            ct++
-            val = arr[k]
-        }
-        if (ct === 0) {
-            // Empty
-            return false
-        }
-        pointers[arrpos + 1] = ct - 1
-        return val
-    }
-    if (arr.length === 0) {
-        return false
-    }
-    pointers[arrpos + 1] = arr.length - 1
-    return arr[pointers[arrpos + 1]]
+    state.setCursor(lastIndex);
+    return entry[1];
 }

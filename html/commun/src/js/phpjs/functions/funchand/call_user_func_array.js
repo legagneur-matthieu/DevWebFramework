@@ -1,29 +1,58 @@
-function call_user_func_array(cb, parameters) {
-    //  discuss at: http://phpjs.org/functions/call_user_func_array/
-    // original by: Thiago Mata (http://thiagomata.blog.com)
+import { resolvePhpCallable } from "../_helpers/_callbackResolver.js";
+import { getPhpGlobalEntry, getPhpObjectEntry } from "../_helpers/_phpRuntimeState.js";
+import { isObjectLike, isPhpCallable, } from "../_helpers/_phpTypes.js";
+export function call_user_func_array(cb, parameters) {
+    //  discuss at: https://locutus.io/php/call_user_func_array/
+    // original by: Thiago Mata (https://thiagomata.blog.com)
     //  revised by: Jon Hohle
-    // improved by: Brett Zamir (http://brett-zamir.me)
-    // improved by: Diplom@t (http://difane.com/)
-    // improved by: Brett Zamir (http://brett-zamir.me)
-    //   example 1: call_user_func_array('isNaN', ['a']);
+    // improved by: Brett Zamir (https://brett-zamir.me)
+    // improved by: Diplom@t (https://difane.com/)
+    // improved by: Brett Zamir (https://brett-zamir.me)
+    //      note 1: Callback resolution intentionally avoids eval/new Function for security.
+    //   example 1: call_user_func_array('isNaN', ['a'])
     //   returns 1: true
-    //   example 2: call_user_func_array('isNaN', [1]);
+    //   example 2: call_user_func_array('isNaN', [1])
     //   returns 2: false
-
-    var func
-
-    if (typeof cb === 'string') {
-        func = (typeof this[cb] === 'function') ? this[cb] : func = (new Function(null, 'return ' + cb))()
-    } else if (Object.prototype.toString.call(cb) === '[object Array]') {
-        func = (typeof cb[0] === 'string') ? eval(cb[0] + "['" + cb[1] + "']") : func = cb[0][cb[1]]
-    } else if (typeof cb === 'function') {
-        func = cb
+    let func;
+    let scope = null;
+    try {
+        const resolved = resolvePhpCallable(cb, { invalidMessage: 'invalid' });
+        func = resolved.fn;
+        scope = resolved.scope;
     }
-
-    if (typeof func !== 'function') {
-        throw new Error(func + ' is not a valid function')
+    catch {
+        // Fall back to legacy-compatible callback resolution paths below.
     }
-
-    return (typeof cb[0] === 'string') ? func.apply(eval(cb[0]), parameters) : (typeof cb[0] !== 'object') ? func.apply(
-            null, parameters) : func.apply(cb[0], parameters)
+    if (!func && typeof cb === 'string') {
+        const globalCandidate = getPhpGlobalEntry(cb);
+        if (isPhpCallable(globalCandidate)) {
+            func = globalCandidate;
+        }
+    }
+    else if (!func && Array.isArray(cb)) {
+        if (typeof cb[0] === 'string') {
+            const globalScope = getPhpGlobalEntry(cb[0]);
+            if (isObjectLike(globalScope) || typeof globalScope === 'function') {
+                const method = getPhpObjectEntry(globalScope, String(cb[1]));
+                if (isPhpCallable(method)) {
+                    func = method;
+                }
+                scope = globalScope;
+            }
+        }
+        else if (isObjectLike(cb[0]) || typeof cb[0] === 'function') {
+            const method = getPhpObjectEntry(cb[0], String(cb[1]));
+            if (isPhpCallable(method)) {
+                func = method;
+            }
+            scope = cb[0];
+        }
+    }
+    else if (!func && isPhpCallable(cb)) {
+        func = cb;
+    }
+    if (!func) {
+        throw new Error(String(cb) + ' is not a valid function');
+    }
+    return func.apply(scope, parameters);
 }

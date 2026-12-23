@@ -1,125 +1,107 @@
-function strnatcmp(f_string1, f_string2, f_version) {
-    //  discuss at: http://phpjs.org/functions/strnatcmp/
-    // original by: Martijn Wieringa
-    // improved by: Michael White (http://getsprink.com)
-    // improved by: Jack
-    // bugfixed by: Onno Marsman
-    //  depends on: strcmp
-    //        note: Added f_version argument against code guidelines, because it's so neat
-    //   example 1: strnatcmp('Price 12.9', 'Price 12.15');
-    //   returns 1: 1
-    //   example 2: strnatcmp('Price 12.09', 'Price 12.15');
-    //   returns 2: -1
-    //   example 3: strnatcmp('Price 12.90', 'Price 12.15');
-    //   returns 3: 1
-    //   example 4: strnatcmp('Version 12.9', 'Version 12.15', true);
-    //   returns 4: -6
-    //   example 5: strnatcmp('Version 12.15', 'Version 12.9', true);
-    //   returns 5: 6
-
-    var i = 0
-
-    if (f_version == undefined) {
-        f_version = false
+import { _phpCastString } from "../_helpers/_phpCastString.js";
+export function strnatcmp(left, right) {
+    //       discuss at: https://locutus.io/php/strnatcmp/
+    //  parity verified: PHP 8.3
+    //      original by: Martijn Wieringa
+    //      improved by: Michael White (https://getsprink.com)
+    //      improved by: Jack
+    //      bugfixed by: Onno Marsman (https://twitter.com/onnomarsman)
+    // reimplemented by: Rafał Kukawski
+    //        example 1: strnatcmp('abc', 'abc')
+    //        returns 1: 0
+    //        example 2: strnatcmp('a', 'b')
+    //        returns 2: -1
+    //        example 3: strnatcmp('10', '1')
+    //        returns 3: 1
+    //        example 4: strnatcmp('0000abc', '0abc')
+    //        returns 4: 0
+    //        example 5: strnatcmp('1239', '12345')
+    //        returns 5: -1
+    //        example 6: strnatcmp('t01239', 't012345')
+    //        returns 6: 1
+    //        example 7: strnatcmp('0A', '5N')
+    //        returns 7: -1
+    const leadingZeros = /^0+(?=\d)/;
+    const whitespace = /^\s/;
+    const digit = /^\d/;
+    let leftValue = _phpCastString(left);
+    let rightValue = _phpCastString(right);
+    if (!leftValue.length || !rightValue.length) {
+        return leftValue.length - rightValue.length;
     }
-
-    var __strnatcmp_split = function (f_string) {
-        var result = []
-        var buffer = ''
-        var chr = ''
-        var i = 0,
-                f_stringl = 0
-
-        var text = true
-
-        f_stringl = f_string.length
-        for (i = 0; i < f_stringl; i++) {
-            chr = f_string.substring(i, i + 1)
-            if (chr.match(/\d/)) {
-                if (text) {
-                    if (buffer.length > 0) {
-                        result[result.length] = buffer
-                        buffer = ''
+    let i = 0;
+    let j = 0;
+    leftValue = leftValue.replace(leadingZeros, '');
+    rightValue = rightValue.replace(leadingZeros, '');
+    while (i < leftValue.length && j < rightValue.length) {
+        // skip consecutive whitespace
+        while (whitespace.test(leftValue.charAt(i))) {
+            i++;
+        }
+        while (whitespace.test(rightValue.charAt(j))) {
+            j++;
+        }
+        let ac = leftValue.charAt(i);
+        let bc = rightValue.charAt(j);
+        let aIsDigit = digit.test(ac);
+        let bIsDigit = digit.test(bc);
+        if (aIsDigit && bIsDigit) {
+            let bias = 0;
+            const fractional = ac === '0' || bc === '0';
+            do {
+                if (!aIsDigit) {
+                    return -1;
+                }
+                else if (!bIsDigit) {
+                    return 1;
+                }
+                else if (ac < bc) {
+                    if (!bias) {
+                        bias = -1;
                     }
-
-                    text = false
-                }
-                buffer += chr
-            } else if ((text == false) && (chr === '.') && (i < (f_string.length - 1)) && (f_string.substring(i + 1, i +
-                    2)
-                    .match(/\d/))) {
-                result[result.length] = buffer
-                buffer = ''
-            } else {
-                if (text == false) {
-                    if (buffer.length > 0) {
-                        result[result.length] = parseInt(buffer, 10)
-                        buffer = ''
+                    if (fractional) {
+                        return -1;
                     }
-                    text = true
                 }
-                buffer += chr
+                else if (ac > bc) {
+                    if (!bias) {
+                        bias = 1;
+                    }
+                    if (fractional) {
+                        return 1;
+                    }
+                }
+                ac = leftValue.charAt(++i);
+                bc = rightValue.charAt(++j);
+                aIsDigit = digit.test(ac);
+                bIsDigit = digit.test(bc);
+            } while (aIsDigit || bIsDigit);
+            if (!fractional && bias) {
+                return bias;
             }
+            continue;
         }
-
-        if (buffer.length > 0) {
-            if (text) {
-                result[result.length] = buffer
-            } else {
-                result[result.length] = parseInt(buffer, 10)
-            }
+        if (!ac || !bc) {
+            continue;
         }
-
-        return result
-    }
-
-    var array1 = __strnatcmp_split(f_string1 + '')
-    var array2 = __strnatcmp_split(f_string2 + '')
-
-    var len = array1.length
-    var text = true
-
-    var result = -1
-    var r = 0
-
-    if (len > array2.length) {
-        len = array2.length
-        result = 1
-    }
-
-    for (i = 0; i < len; i++) {
-        if (isNaN(array1[i])) {
-            if (isNaN(array2[i])) {
-                text = true
-
-                if ((r = this.strcmp(array1[i], array2[i])) != 0) {
-                    return r
-                }
-            } else if (text) {
-                return 1
-            } else {
-                return -1
-            }
-        } else if (isNaN(array2[i])) {
-            if (text) {
-                return -1
-            } else {
-                return 1
-            }
-        } else {
-            if (text || f_version) {
-                if ((r = (array1[i] - array2[i])) != 0) {
-                    return r
-                }
-            } else {
-                if ((r = this.strcmp(array1[i].toString(), array2[i].toString())) != 0) {
-                    return r
-                }
-            }
-
-            text = false
+        else if (ac < bc) {
+            return -1;
         }
+        else if (ac > bc) {
+            return 1;
+        }
+        i++;
+        j++;
     }
-
-    return result
+    const iBeforeStrEnd = i < leftValue.length;
+    const jBeforeStrEnd = j < rightValue.length;
+    // Check which string ended first
+    // return -1 if a, 1 if b, 0 otherwise
+    if (iBeforeStrEnd && !jBeforeStrEnd) {
+        return 1;
+    }
+    if (!iBeforeStrEnd && jBeforeStrEnd) {
+        return -1;
+    }
+    return 0;
 }

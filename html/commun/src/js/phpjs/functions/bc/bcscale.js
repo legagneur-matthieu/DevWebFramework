@@ -1,20 +1,21 @@
-function bcscale(scale) {
-    //  discuss at: http://phpjs.org/functions/bcscale/
+import { _bc } from "../_helpers/_bc.js";
+export function bcscale(scale) {
+    //  discuss at: https://locutus.io/php/bcscale/
     // original by: lmeyrick (https://sourceforge.net/projects/bcmath-js/)
-    //  depends on: _phpjs_shared_bc
-    //   example 1: bcscale(1);
-    //   returns 1: 3
-    //        todo: implement these testcases
-
-    var libbcmath = this._phpjs_shared_bc()
-
-    scale = parseInt(scale, 10)
-    if (isNaN(scale)) {
-        return false
+    //   example 1: bcscale(1)
+    //   returns 1: 0
+    const libbcmath = _bc();
+    const oldScale = libbcmath.scale;
+    if (scale == null) {
+        return oldScale;
     }
-    if (scale < 0) {
-        return false
+    const parsedScale = Number.parseInt(String(scale), 10);
+    if (Number.isNaN(parsedScale)) {
+        return false;
     }
-    libbcmath.scale = scale
-    return true
+    if (parsedScale < 0) {
+        return false;
+    }
+    libbcmath.scale = parsedScale;
+    return oldScale;
 }

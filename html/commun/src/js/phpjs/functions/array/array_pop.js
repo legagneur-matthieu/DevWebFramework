@@ -1,47 +1,50 @@
-function array_pop(inputArr) {
-    //  discuss at: http://phpjs.org/functions/array_pop/
-    // original by: Kevin van Zonneveld (http://kevin.vanzonneveld.net)
-    // improved by: Kevin van Zonneveld (http://kevin.vanzonneveld.net)
-    //    input by: Brett Zamir (http://brett-zamir.me)
-    //    input by: Theriault
-    // bugfixed by: Kevin van Zonneveld (http://kevin.vanzonneveld.net)
-    // bugfixed by: Brett Zamir (http://brett-zamir.me)
-    //        note: While IE (and other browsers) support iterating an object's
-    //        note: own properties in order, if one attempts to add back properties
-    //        note: in IE, they may end up in their former position due to their position
-    //        note: being retained. So use of this function with "associative arrays"
-    //        note: (objects) may lead to unexpected behavior in an IE environment if
-    //        note: you add back properties with the same keys that you removed
-    //   example 1: array_pop([0,1,2]);
+export function array_pop(inputArr) {
+    //  discuss at: https://locutus.io/php/array_pop/
+    // original by: Kevin van Zonneveld (https://kvz.io)
+    // improved by: Kevin van Zonneveld (https://kvz.io)
+    //    input by: Brett Zamir (https://brett-zamir.me)
+    //    input by: Theriault (https://github.com/Theriault)
+    // bugfixed by: Kevin van Zonneveld (https://kvz.io)
+    // bugfixed by: Brett Zamir (https://brett-zamir.me)
+    //      note 1: While IE (and other browsers) support iterating an object's
+    //      note 1: own properties in order, if one attempts to add back properties
+    //      note 1: in IE, they may end up in their former position due to their position
+    //      note 1: being retained. So use of this function with "associative arrays"
+    //      note 1: (objects) may lead to unexpected behavior in an IE environment if
+    //      note 1: you add back properties with the same keys that you removed
+    //   example 1: array_pop([0,1,2])
     //   returns 1: 2
-    //   example 2: data = {firstName: 'Kevin', surName: 'van Zonneveld'};
-    //   example 2: lastElem = array_pop(data);
-    //   example 2: $result = data
+    //   example 2: var $data = {firstName: 'Kevin', surName: 'van Zonneveld'}
+    //   example 2: var $lastElem = array_pop($data)
+    //   example 2: var $result = $data
     //   returns 2: {firstName: 'Kevin'}
-
-    var key = '',
-            lastKey = ''
-
-    if (inputArr.hasOwnProperty('length')) {
+    let key = '';
+    let lastKey = '';
+    if (Array.isArray(inputArr)) {
         // Indexed
         if (!inputArr.length) {
             // Done popping, are we?
-            return null
+            return null;
         }
-        return inputArr.pop()
-    } else {
+        return inputArr.pop() ?? null;
+    }
+    else {
         // Associative
         for (key in inputArr) {
             if (inputArr.hasOwnProperty(key)) {
-                lastKey = key
+                lastKey = key;
             }
         }
         if (lastKey) {
-            var tmp = inputArr[lastKey]
-            delete (inputArr[lastKey])
-            return tmp
-        } else {
-            return null
+            const tmp = inputArr[lastKey];
+            if (tmp === undefined) {
+                return null;
+            }
+            delete inputArr[lastKey];
+            return tmp;
+        }
+        else {
+            return null;
         }
     }
 }

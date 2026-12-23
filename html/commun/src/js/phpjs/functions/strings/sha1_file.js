@@ -1,13 +1,18 @@
-function sha1_file(str_filename) {
-    //  discuss at: http://phpjs.org/functions/sha1_file/
-    // original by: Kevin van Zonneveld (http://kevin.vanzonneveld.net)
-    //  depends on: file_get_contents
-    //  depends on: sha1
-    //        test: skip
-    //   example 1: sha1_file('http://kevin.vanzonneveld.net/pj_test_supportfile_1.htm');
-    //   returns 1: '40bd001563085fc35165329ea1ff5c5ecbdbbeef'
-
-    var buf = this.file_get_contents(str_filename)
-
-    return this.sha1(buf)
+import { file_get_contents as fileGetContents } from "../filesystem/file_get_contents.js";
+import { sha1 } from "../strings/sha1.js";
+export function sha1_file(str_filename) {
+    //      discuss at: https://locutus.io/php/sha1_file/
+    // parity verified: PHP 8.3
+    //     original by: Kevin van Zonneveld (https://kvz.io)
+    //          note 1: Relies on file_get_contents which does not work in the browser, so Node only.
+    //          note 2: Keep in mind that in accordance with PHP, the whole file is buffered and then
+    //          note 2: hashed. We'd recommend Node's native crypto modules for faster and more
+    //          note 2: efficient hashing
+    //       example 1: sha1_file('test/never-change.txt')
+    //       returns 1: '0ea65a1f4b4d69712affc58240932f3eb8a2af66'
+    const buf = fileGetContents(str_filename);
+    if (buf === false) {
+        return false;
+    }
+    return sha1(buf);
 }

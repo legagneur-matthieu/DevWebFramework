@@ -1,59 +1,63 @@
-function round(value, precision, mode) {
-    //  discuss at: http://phpjs.org/functions/round/
-    // original by: Philip Peterson
-    //  revised by: Onno Marsman
-    //  revised by: T.Wild
-    //  revised by: Rafał Kukawski (http://blog.kukawski.pl/)
-    //    input by: Greenseed
-    //    input by: meo
-    //    input by: William
-    //    input by: Josep Sanz (http://www.ws3.es/)
-    // bugfixed by: Brett Zamir (http://brett-zamir.me)
-    //        note: Great work. Ideas for improvement:
-    //        note: - code more compliant with developer guidelines
-    //        note: - for implementing PHP constant arguments look at
-    //        note: the pathinfo() function, it offers the greatest
-    //        note: flexibility & compatibility possible
-    //   example 1: round(1241757, -3);
-    //   returns 1: 1242000
-    //   example 2: round(3.6);
-    //   returns 2: 4
-    //   example 3: round(2.835, 2);
-    //   returns 3: 2.84
-    //   example 4: round(1.1749999999999, 2);
-    //   returns 4: 1.17
-    //   example 5: round(58551.799999999996, 2);
-    //   returns 5: 58551.8
-
-    var m, f, isHalf, sgn // helper variables
-    // making sure precision is integer
-    precision |= 0
-    m = Math.pow(10, precision)
-    value *= m
-    // sign of the number
-    sgn = (value > 0) | -(value < 0)
-    isHalf = value % 1 === 0.5 * sgn
-    f = Math.floor(value)
-
-    if (isHalf) {
-        switch (mode) {
-            case 'PHP_ROUND_HALF_DOWN':
-                // rounds .5 toward zero
-                value = f + (sgn < 0)
-                break
-            case 'PHP_ROUND_HALF_EVEN':
-                // rouds .5 towards the next even integer
-                value = f + (f % 2 * sgn)
-                break
-            case 'PHP_ROUND_HALF_ODD':
-                // rounds .5 towards the next odd integer
-                value = f + !(f % 2)
-                break
-            default:
-                // rounds .5 away from zero
-                value = f + (sgn > 0)
-        }
+function roundToInt(value, mode) {
+    let tmp = Math.floor(Math.abs(value) + 0.5);
+    if ((mode === 'PHP_ROUND_HALF_DOWN' && value === tmp - 0.5) ||
+        (mode === 'PHP_ROUND_HALF_EVEN' && value === 0.5 + 2 * Math.floor(tmp / 2)) ||
+        (mode === 'PHP_ROUND_HALF_ODD' && value === 0.5 + 2 * Math.floor(tmp / 2) - 1)) {
+        tmp -= 1;
     }
-
-    return (isHalf ? value : Math.round(value)) / m
+    return value < 0 ? -tmp : tmp;
+}
+import { _php_cast_float as floatCast } from "../_helpers/_php_cast_float.js";
+import { _php_cast_int as intCast } from "../_helpers/_php_cast_int.js";
+export function round(value, precision = 0, mode = 'PHP_ROUND_HALF_UP') {
+    //      discuss at: https://locutus.io/php/round/
+    // parity verified: PHP 8.3
+    //     original by: Philip Peterson
+    //      revised by: Onno Marsman (https://twitter.com/onnomarsman)
+    //      revised by: T.Wild
+    //      revised by: Rafał Kukawski (https://blog.kukawski.pl)
+    //        input by: Greenseed
+    //        input by: meo
+    //        input by: William
+    //        input by: Josep Sanz (https://www.ws3.es/)
+    //     bugfixed by: Brett Zamir (https://brett-zamir.me)
+    //      revised by: Rafał Kukawski
+    //       example 1: round(1241757, -3)
+    //       returns 1: 1242000
+    //       example 2: round(3.6)
+    //       returns 2: 4
+    //       example 3: round(2.835, 2)
+    //       returns 3: 2.84
+    //       example 4: round(1.1749999999999, 2)
+    //       returns 4: 1.17
+    //       example 5: round(58551.799999999996, 2)
+    //       returns 5: 58551.8
+    //       example 6: round(4096.485, 2)
+    //       returns 6: 4096.49
+    let p;
+    // the code is heavily based on the native PHP implementation
+    // https://github.com/php/php-src/blob/PHP-7.4/ext/standard/math.c#L355
+    value = floatCast(value);
+    precision = intCast(precision);
+    p = Math.pow(10, precision);
+    if (isNaN(value) || !isFinite(value)) {
+        return value;
+    }
+    // if value already integer and positive precision
+    // then nothing to do, return early
+    if (Math.trunc(value) === value && precision >= 0) {
+        return value;
+    }
+    // PHP does a pre-rounding before rounding to desired precision
+    // https://wiki.php.net/rfc/rounding#pre-rounding_to_the_value_s_precision_if_possible
+    const preRoundPrecision = 14 - Math.floor(Math.log10(Math.abs(value)));
+    if (preRoundPrecision > precision && preRoundPrecision - 15 < precision) {
+        value = roundToInt(value * Math.pow(10, preRoundPrecision), mode);
+        value /= Math.pow(10, Math.abs(precision - preRoundPrecision));
+    }
+    else {
+        value *= p;
+    }
+    value = roundToInt(value, mode);
+    return value / p;
 }

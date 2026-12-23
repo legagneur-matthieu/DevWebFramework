@@ -1,51 +1,39 @@
-function array_search(needle, haystack, argStrict) {
-    //  discuss at: http://phpjs.org/functions/array_search/
-    // original by: Kevin van Zonneveld (http://kevin.vanzonneveld.net)
-    //    input by: Brett Zamir (http://brett-zamir.me)
-    // bugfixed by: Kevin van Zonneveld (http://kevin.vanzonneveld.net)
-    //  depends on: array
-    //        test: skip
-    //   example 1: array_search('zonneveld', {firstname: 'kevin', middle: 'van', surname: 'zonneveld'});
-    //   returns 1: 'surname'
-    //   example 2: ini_set('phpjs.return_phpjs_arrays', 'on');
-    //   example 2: var ordered_arr = array({3:'value'}, {2:'value'}, {'a':'value'}, {'b':'value'});
-    //   example 2: var key = array_search(/val/g, ordered_arr); // or var key = ordered_arr.search(/val/g);
-    //   returns 2: '3'
-
-    var strict = !!argStrict,
-            key = ''
-
-    if (haystack && typeof haystack === 'object' && haystack.change_key_case) {
-        // Duck-type check for our own array()-created PHPJS_Array
-        return haystack.search(needle, argStrict)
-    }
-    if (typeof needle === 'object' && needle.exec) {
+export function array_search(needle, haystack, argStrict) {
+    //      discuss at: https://locutus.io/php/array_search/
+    // parity verified: PHP 8.3
+    //     original by: Kevin van Zonneveld (https://kvz.io)
+    //        input by: Brett Zamir (https://brett-zamir.me)
+    //     bugfixed by: Kevin van Zonneveld (https://kvz.io)
+    //     bugfixed by: Reynier de la Rosa (https://scriptinside.blogspot.com.es/)
+    //       example 1: array_search('zonneveld', {firstname: 'kevin', middle: 'van', surname: 'zonneveld'})
+    //       returns 1: 'surname'
+    //       example 2: array_search('3', {a: 3, b: 5, c: 7})
+    //       returns 2: 'a'
+    const strict = Boolean(argStrict);
+    if (needle instanceof RegExp) {
         // Duck-type for RegExp
+        let regex = needle;
         if (!strict) {
             // Let's consider case sensitive searches as strict
-            var flags = 'i' + (needle.global ? 'g' : '') +
-                    (needle.multiline ? 'm' : '') +
-                    // sticky is FF only
-                            (needle.sticky ? 'y' : '')
-                    needle = new RegExp(needle.source, flags)
-                }
-                for (key in haystack) {
-                    if (haystack.hasOwnProperty(key)) {
-                        if (needle.test(haystack[key])) {
-                            return key
-                        }
-                    }
-                }
-                return false
-            }
-
-            for (key in haystack) {
-                if (haystack.hasOwnProperty(key)) {
-                    if ((strict && haystack[key] === needle) || (!strict && haystack[key] == needle)) {
-                        return key
-                    }
-                }
-            }
-
-            return false
+            const flags = 'i' +
+                (needle.global ? 'g' : '') +
+                (needle.multiline ? 'm' : '') +
+                // sticky is FF only
+                (needle.sticky ? 'y' : '');
+            regex = new RegExp(needle.source, flags);
         }
+        for (const [key, value] of Object.entries(haystack)) {
+            if (regex.test(String(value))) {
+                return key;
+            }
+        }
+        return false;
+    }
+    for (const [key, value] of Object.entries(haystack)) {
+        // biome-ignore lint/suspicious/noDoubleEquals: non-strict comparison intended
+        if ((strict && value === needle) || (!strict && value == needle)) {
+            return key;
+        }
+    }
+    return false;
+}

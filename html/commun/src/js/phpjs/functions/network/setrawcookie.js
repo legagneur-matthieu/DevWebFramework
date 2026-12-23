@@ -1,39 +1,39 @@
-function setrawcookie(name, value, expires, path, domain, secure) {
-    //  discuss at: http://phpjs.org/functions/setrawcookie/
-    // original by: Brett Zamir (http://brett-zamir.me)
+export function setrawcookie(name, value, expires, path, domain, secure) {
+    //  discuss at: https://locutus.io/php/setrawcookie/
+    // original by: Brett Zamir (https://brett-zamir.me)
     // original by: setcookie
-    // improved by: Kevin van Zonneveld (http://kevin.vanzonneveld.net)
+    // improved by: Kevin van Zonneveld (https://kvz.io)
     //    input by: Michael
-    // bugfixed by: Brett Zamir (http://brett-zamir.me)
-    //   example 1: setrawcookie('author_name', 'Kevin van Zonneveld');
+    //      note 1: This function requires access to the `window` global and is Browser-only
+    // bugfixed by: Brett Zamir (https://brett-zamir.me)
+    //   example 1: setrawcookie('author_name', 'Kevin van Zonneveld')
     //   returns 1: true
-
-    if (typeof expires === 'string' && (/^\d+$/)
-            .test(expires)) {
-        expires = parseInt(expires, 10)
+    if (typeof window === 'undefined') {
+        return true;
     }
-
-    if (expires instanceof Date) {
-        expires = expires.toUTCString()
-    } else if (typeof expires === 'number') {
-        expires = (new Date(expires * 1e3))
-                .toUTCString()
+    let normalizedExpires = expires;
+    if (typeof normalizedExpires === 'string' && /^\d+$/.test(normalizedExpires)) {
+        normalizedExpires = parseInt(normalizedExpires, 10);
     }
-
-    var r = [name + '=' + value],
-            s = {},
-            i = ''
-    s = {
-        expires: expires,
-        path: path,
-        domain: domain
+    if (normalizedExpires instanceof Date) {
+        normalizedExpires = normalizedExpires.toUTCString();
     }
-    for (i in s) {
-        if (s.hasOwnProperty(i)) {
-            // Exclude items on Object.prototype
-            s[i] && r.push(i + '=' + s[i])
-        }
+    else if (typeof normalizedExpires === 'number') {
+        normalizedExpires = new Date(normalizedExpires * 1e3).toUTCString();
     }
-
-    return secure && r.push('secure'), this.window.document.cookie = r.join(';'), true
+    const parts = [name + '=' + value];
+    if (normalizedExpires) {
+        parts.push('expires=' + normalizedExpires);
+    }
+    if (path) {
+        parts.push('path=' + path);
+    }
+    if (domain) {
+        parts.push('domain=' + domain);
+    }
+    if (secure) {
+        parts.push('secure');
+    }
+    window.document.cookie = parts.join(';');
+    return true;
 }

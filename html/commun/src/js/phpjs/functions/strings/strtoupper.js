@@ -1,10 +1,12 @@
-function strtoupper(str) {
-    //  discuss at: http://phpjs.org/functions/strtoupper/
-    // original by: Kevin van Zonneveld (http://kevin.vanzonneveld.net)
-    // improved by: Onno Marsman
-    //   example 1: strtoupper('Kevin van Zonneveld');
-    //   returns 1: 'KEVIN VAN ZONNEVELD'
-
-    return (str + '')
-            .toUpperCase()
+export function strtoupper(str) {
+    //      discuss at: https://locutus.io/php/strtoupper/
+    // parity verified: PHP 8.3
+    //     original by: Kevin van Zonneveld (https://kvz.io)
+    //     improved by: Onno Marsman (https://twitter.com/onnomarsman)
+    //       example 1: strtoupper('Kevin van Zonneveld')
+    //       returns 1: 'KEVIN VAN ZONNEVELD'
+    if (typeof str === 'undefined') {
+        throw new Error('strtoupper() expects exactly 1 argument, 0 given');
+    }
+    return (str + '').toUpperCase();
 }

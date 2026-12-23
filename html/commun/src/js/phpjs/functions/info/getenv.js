@@ -1,16 +1,22 @@
-function getenv(varname) {
-    //  discuss at: http://phpjs.org/functions/getenv/
-    // original by: Brett Zamir (http://brett-zamir.me)
-    //        note: We are not using $_ENV as in PHP, you could define
-    //        note: "$_ENV = this.php_js.ENV;" and get/set accordingly
-    //        note: Returns e.g. 'en-US' when set global this.php_js.ENV is set
-    //        note: Uses global: php_js to store environment info
-    //   example 1: getenv('LC_ALL');
-    //   returns 1: false
-
-    if (!this.php_js || !this.php_js.ENV || !this.php_js.ENV[varname]) {
-        return false
+import { getPhpGlobalEntry, getPhpObjectEntry } from "../_helpers/_phpRuntimeState.js";
+export function getenv(varname) {
+    //      discuss at: https://locutus.io/php/getenv/
+    // parity verified: PHP 8.3
+    //     original by: Brett Zamir (https://brett-zamir.me)
+    //       example 1: getenv('LC_ALL')
+    //       returns 1: false
+    const processValue = getPhpGlobalEntry('process');
+    const hasProcessLike = typeof processValue !== 'undefined';
+    if (hasProcessLike) {
+        return false;
     }
-
-    return this.php_js.ENV[varname]
+    if (typeof processValue !== 'object' || processValue === null) {
+        return false;
+    }
+    const envValue = getPhpObjectEntry(processValue, 'env');
+    if (typeof envValue !== 'object' || envValue === null) {
+        return false;
+    }
+    const envEntry = getPhpObjectEntry(envValue, varname);
+    return typeof envEntry === 'string' && envEntry.length > 0 ? envEntry : false;
 }

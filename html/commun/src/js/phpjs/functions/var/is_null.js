@@ -1,10 +1,10 @@
-function is_null(mixed_var) {
-    //  discuss at: http://phpjs.org/functions/is_null/
-    // original by: Kevin van Zonneveld (http://kevin.vanzonneveld.net)
-    //   example 1: is_null('23');
-    //   returns 1: false
-    //   example 2: is_null(null);
-    //   returns 2: true
-
-    return (mixed_var === null)
+export function is_null(mixedVar) {
+    //      discuss at: https://locutus.io/php/is_null/
+    // parity verified: PHP 8.3
+    //     original by: Kevin van Zonneveld (https://kvz.io)
+    //       example 1: is_null('23')
+    //       returns 1: false
+    //       example 2: is_null(null)
+    //       returns 2: true
+    return mixedVar === null;
 }

@@ -1,18 +1,15 @@
-function stripos(f_haystack, f_needle, f_offset) {
-    //  discuss at: http://phpjs.org/functions/stripos/
-    // original by: Martijn Wieringa
-    //  revised by: Onno Marsman
-    //   example 1: stripos('ABC', 'a');
-    //   returns 1: 0
-
-    var haystack = (f_haystack + '')
-            .toLowerCase()
-    var needle = (f_needle + '')
-            .toLowerCase()
-    var index = 0
-
-    if ((index = haystack.indexOf(needle, f_offset)) !== -1) {
-        return index
+export function stripos(fHaystack, fNeedle, fOffset) {
+    //      discuss at: https://locutus.io/php/stripos/
+    // parity verified: PHP 8.3
+    //     original by: Martijn Wieringa
+    //      revised by: Onno Marsman (https://twitter.com/onnomarsman)
+    //       example 1: stripos('ABC', 'a')
+    //       returns 1: 0
+    const haystack = (fHaystack + '').toLowerCase();
+    const needle = (fNeedle + '').toLowerCase();
+    let index = 0;
+    if ((index = haystack.indexOf(needle, fOffset)) !== -1) {
+        return index;
     }
-    return false
+    return false;
 }

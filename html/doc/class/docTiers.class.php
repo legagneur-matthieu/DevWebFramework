@@ -49,7 +49,7 @@ class docTiers {
             [html_structures::a_link("https://microsoft.github.io/monaco-editor/", "Monaco editor", "", "", true), "0.58.0", "Microsoft", "JS", $licences[0]],
             [html_structures::a_link("https://github.com/paypal/PayPal-PHP-Server-SDK", "PayPal-PHP-Server-SDK", "", "", true), "2.4.0", "PAYPAL INC.", "PHP", $licences[10]],
             [html_structures::a_link("https://phpjs.hertzen.com/", "Php.js", "", "", true), "1.2", "Niklas von Hertzen", "JS", $licences[0]],
-            [html_structures::a_link("https://locutus.io/php/", "Phpjs", "", "", true), "1.3.2", "Kevin van Zonneveld, Locutus", "JS", $licences[0]],
+            [html_structures::a_link("https://locutus.io/php/", "Phpjs", "", "", true), "3.0.36", "Kevin van Zonneveld, Locutus", "JS", $licences[0]],
             [html_structures::a_link("https://github.com/facebookarchive/php-graph-sdk", "Php-graph-sdk", "", "", true), "5.7.0", "Facebook INC.", "PHP", $licences[10]],
             [html_structures::a_link("https://github.com/PHPMailer/PHPMailer", "Phpmailer", "", "", true), "7.5.0", "Marcus Bointon, Jim Jagielski, Andy Prevost, Brent R. Matzelle", "PHP", $licences[2]],
             [html_structures::a_link("http://phpqrcode.sourceforge.net/", "Phpqrcode", "", "", true), "1.1.4", "Dominik Dzienia", "PHP", $licences[2]],

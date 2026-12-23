@@ -1,29 +1,25 @@
-function str_shuffle(str) {
-    //  discuss at: http://phpjs.org/functions/str_shuffle/
-    // original by: Brett Zamir (http://brett-zamir.me)
-    //   example 1: shuffled = str_shuffle("abcdef");
-    //   example 1: shuffled.length
+export function str_shuffle(...providedArgs) {
+    //  discuss at: https://locutus.io/php/str_shuffle/
+    // original by: Brett Zamir (https://brett-zamir.me)
+    //   example 1: var $shuffled = str_shuffle("abcdef")
+    //   example 1: var $result = $shuffled.length
     //   returns 1: 6
-
-    if (arguments.length === 0) {
-        throw 'Wrong parameter count for str_shuffle()'
+    if (providedArgs.length === 0) {
+        throw new Error('Wrong parameter count for str_shuffle()');
     }
-
-    if (str == null) {
-        return ''
+    const [input] = providedArgs;
+    if (input === null) {
+        return '';
     }
-
-    str += ''
-
-    var newStr = '',
-            rand, i = str.length
-
+    let str = String(input);
+    let newStr = '';
+    let rand;
+    let i = str.length;
     while (i) {
-        rand = Math.floor(Math.random() * i)
-        newStr += str.charAt(rand)
-        str = str.substring(0, rand) + str.substr(rand + 1)
-        i--
+        rand = Math.floor(Math.random() * i);
+        newStr += str.charAt(rand);
+        str = str.substring(0, rand) + str.substr(rand + 1);
+        i--;
     }
-
-    return newStr
+    return newStr;
 }

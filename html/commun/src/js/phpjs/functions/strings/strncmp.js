@@ -1,19 +1,16 @@
-function strncmp(str1, str2, lgth) {
-    //       discuss at: http://phpjs.org/functions/strncmp/
-    //      original by: Waldo Malqui Silva (http://waldo.malqui.info)
+export function strncmp(str1, str2, lgth) {
+    //       discuss at: https://locutus.io/php/strncmp/
+    //  parity verified: PHP 8.3
+    //      original by: Waldo Malqui Silva (https://waldo.malqui.info)
     //         input by: Steve Hilder
-    //      improved by: Kevin van Zonneveld (http://kevin.vanzonneveld.net)
+    //      improved by: Kevin van Zonneveld (https://kvz.io)
     //       revised by: gorthaur
-    // reimplemented by: Brett Zamir (http://brett-zamir.me)
-    //        example 1: strncmp('aaa', 'aab', 2);
+    // reimplemented by: Brett Zamir (https://brett-zamir.me)
+    //        example 1: strncmp('aaa', 'aab', 2)
     //        returns 1: 0
-    //        example 2: strncmp('aaa', 'aab', 3 );
+    //        example 2: strncmp('aaa', 'aab', 3 )
     //        returns 2: -1
-
-    var s1 = (str1 + '')
-            .substr(0, lgth)
-    var s2 = (str2 + '')
-            .substr(0, lgth)
-
-    return ((s1 == s2) ? 0 : ((s1 > s2) ? 1 : -1))
+    const s1 = (str1 + '').substr(0, lgth);
+    const s2 = (str2 + '').substr(0, lgth);
+    return s1 === s2 ? 0 : s1 > s2 ? 1 : -1;
 }

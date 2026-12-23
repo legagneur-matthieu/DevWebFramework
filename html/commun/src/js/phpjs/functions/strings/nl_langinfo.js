@@ -1,51 +1,105 @@
-function nl_langinfo(item) {
-    //  discuss at: http://phpjs.org/functions/nl_langinfo/
-    // original by: Brett Zamir (http://brett-zamir.me)
-    //  depends on: setlocale
-    //   example 1: nl_langinfo('DAY_1');
+import { getPhpLocaleGroup } from "../_helpers/_phpRuntimeState.js";
+import { setlocale } from "../strings/setlocale.js";
+const defaultLocaleTime = {
+    a: ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'],
+    A: ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'],
+    b: ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'],
+    B: [
+        'January',
+        'February',
+        'March',
+        'April',
+        'May',
+        'June',
+        'July',
+        'August',
+        'September',
+        'October',
+        'November',
+        'December',
+    ],
+    p: ['AM', 'PM'],
+    c: '%a %d %b %Y %r %Z',
+    x: '%m/%d/%Y',
+    X: '%r',
+    r: '%I:%M:%S %p',
+};
+const isStringArray = (value, key) => {
+    const candidate = value[key];
+    return Array.isArray(candidate) && candidate.every((item) => typeof item === 'string');
+};
+const isLocaleTime = (value) => isStringArray(value, 'a') &&
+    isStringArray(value, 'A') &&
+    isStringArray(value, 'b') &&
+    isStringArray(value, 'B') &&
+    isStringArray(value, 'p') &&
+    typeof value.c === 'string' &&
+    typeof value.x === 'string' &&
+    typeof value.X === 'string' &&
+    typeof value.r === 'string';
+export function nl_langinfo(item) {
+    //  discuss at: https://locutus.io/php/nl_langinfo/
+    // original by: Brett Zamir (https://brett-zamir.me)
+    //   example 1: nl_langinfo('DAY_1')
     //   returns 1: 'Sunday'
-
-    this.setlocale('LC_ALL', 0) // Ensure locale data is available
-    var loc = this.php_js.locales[this.php_js.localeCategories.LC_TIME]
-    if (item.indexOf('ABDAY_') === 0) {
-        return loc.LC_TIME.a[parseInt(item.replace(/^ABDAY_/, ''), 10) - 1]
-    } else if (item.indexOf('DAY_') === 0) {
-        return loc.LC_TIME.A[parseInt(item.replace(/^DAY_/, ''), 10) - 1]
-    } else if (item.indexOf('ABMON_') === 0) {
-        return loc.LC_TIME.b[parseInt(item.replace(/^ABMON_/, ''), 10) - 1]
-    } else if (item.indexOf('MON_') === 0) {
-        return loc.LC_TIME.B[parseInt(item.replace(/^MON_/, ''), 10) - 1]
-    } else {
+    setlocale('LC_ALL', 0); // Ensure locale data is available
+    const toValue = (value) => typeof value === 'string' || Array.isArray(value) ? value : false;
+    const localeFor = (category) => {
+        const localeGroup = getPhpLocaleGroup(category, category);
+        return localeGroup || false;
+    };
+    const lcTimeCandidate = localeFor('LC_TIME');
+    const lcTime = lcTimeCandidate && isLocaleTime(lcTimeCandidate) ? lcTimeCandidate : defaultLocaleTime;
+    if (item.startsWith('ABDAY_')) {
+        const index = Number.parseInt(item.replace(/^ABDAY_/, ''), 10) - 1;
+        return lcTime.a[index] ?? false;
+    }
+    else if (item.startsWith('DAY_')) {
+        const index = Number.parseInt(item.replace(/^DAY_/, ''), 10) - 1;
+        return lcTime.A[index] ?? false;
+    }
+    else if (item.startsWith('ABMON_')) {
+        const index = Number.parseInt(item.replace(/^ABMON_/, ''), 10) - 1;
+        return lcTime.b[index] ?? false;
+    }
+    else if (item.startsWith('MON_')) {
+        const index = Number.parseInt(item.replace(/^MON_/, ''), 10) - 1;
+        return lcTime.B[index] ?? false;
+    }
+    else {
         switch (item) {
             // More LC_TIME
             case 'AM_STR':
-                return loc.LC_TIME.p[0]
+                return lcTime.p[0] ?? false;
             case 'PM_STR':
-                return loc.LC_TIME.p[1]
+                return lcTime.p[1] ?? false;
             case 'D_T_FMT':
-                return loc.LC_TIME.c
+                return lcTime.c;
             case 'D_FMT':
-                return loc.LC_TIME.x
+                return lcTime.x;
             case 'T_FMT':
-                return loc.LC_TIME.X
+                return lcTime.X;
             case 'T_FMT_AMPM':
-                return loc.LC_TIME.r
+                return lcTime.r;
             case 'ERA':
-            // all fall-throughs
             case 'ERA_YEAR':
             case 'ERA_D_T_FMT':
             case 'ERA_D_FMT':
             case 'ERA_T_FMT':
-                return loc.LC_TIME[item]
+                // all fall-throughs
+                return toValue(lcTime[item]);
         }
-        loc = this.php_js.locales[this.php_js.localeCategories.LC_MONETARY]
-        if (item === 'CRNCYSTR') {
+        const lcMonetary = localeFor('LC_MONETARY');
+        if (!lcMonetary) {
+            return false;
+        }
+        let normalizedItem = item;
+        if (normalizedItem === 'CRNCYSTR') {
             // alias
-            item = 'CURRENCY_SYMBOL'
+            normalizedItem = 'CURRENCY_SYMBOL';
         }
-        switch (item) {
+        switch (normalizedItem) {
             case 'INT_CURR_SYMBOL':
-            // all fall-throughs
             case 'CURRENCY_SYMBOL':
             case 'MON_DECIMAL_POINT':
             case 'MON_THOUSANDS_SEP':
@@ -59,38 +113,48 @@ function nl_langinfo(item) {
             case 'N_SEP_BY_SPACE':
             case 'P_SIGN_POSN':
             case 'N_SIGN_POSN':
-                return loc.LC_MONETARY[item.toLowerCase()]
+                // all fall-throughs
+                return toValue(lcMonetary[normalizedItem.toLowerCase()]);
             case 'MON_GROUPING':
                 // Same as above, or return something different since this returns an array?
-                return loc.LC_MONETARY[item.toLowerCase()]
+                return toValue(lcMonetary[normalizedItem.toLowerCase()]);
         }
-        loc = this.php_js.locales[this.php_js.localeCategories.LC_NUMERIC]
+        const lcNumeric = localeFor('LC_NUMERIC');
+        if (!lcNumeric) {
+            return false;
+        }
         switch (item) {
             case 'RADIXCHAR':
-            // Fall-through
             case 'DECIMAL_POINT':
-                return loc.LC_NUMERIC[item.toLowerCase()]
+                // Fall-through
+                return toValue(lcNumeric[item.toLowerCase()]);
             case 'THOUSEP':
-            // Fall-through
             case 'THOUSANDS_SEP':
-                return loc.LC_NUMERIC[item.toLowerCase()]
+                // Fall-through
+                return toValue(lcNumeric[item.toLowerCase()]);
             case 'GROUPING':
                 // Same as above, or return something different since this returns an array?
-                return loc.LC_NUMERIC[item.toLowerCase()]
+                return toValue(lcNumeric[item.toLowerCase()]);
         }
-        loc = this.php_js.locales[this.php_js.localeCategories.LC_MESSAGES]
+        const lcMessages = localeFor('LC_MESSAGES');
+        if (!lcMessages) {
+            return false;
+        }
         switch (item) {
             case 'YESEXPR':
-            // all fall-throughs
             case 'NOEXPR':
             case 'YESSTR':
             case 'NOSTR':
-                return loc.LC_MESSAGES[item]
+                // all fall-throughs
+                return toValue(lcMessages[item]);
         }
-        loc = this.php_js.locales[this.php_js.localeCategories.LC_CTYPE]
+        const lcCtype = localeFor('LC_CTYPE');
+        if (!lcCtype) {
+            return false;
+        }
         if (item === 'CODESET') {
-            return loc.LC_CTYPE[item]
+            return toValue(lcCtype[item]);
         }
-        return false
+        return false;
     }
 }

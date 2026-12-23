@@ -1,44 +1,42 @@
-function html_entity_decode(string, quote_style) {
-    //  discuss at: http://phpjs.org/functions/html_entity_decode/
-    // original by: john (http://www.jd-tech.net)
-    //    input by: ger
-    //    input by: Ratheous
-    //    input by: Nick Kolosov (http://sammy.ru)
-    // improved by: Kevin van Zonneveld (http://kevin.vanzonneveld.net)
-    // improved by: marc andreu
-    //  revised by: Kevin van Zonneveld (http://kevin.vanzonneveld.net)
-    //  revised by: Kevin van Zonneveld (http://kevin.vanzonneveld.net)
-    // bugfixed by: Onno Marsman
-    // bugfixed by: Brett Zamir (http://brett-zamir.me)
-    // bugfixed by: Fox
-    //  depends on: get_html_translation_table
-    //   example 1: html_entity_decode('Kevin &amp; van Zonneveld');
-    //   returns 1: 'Kevin & van Zonneveld'
-    //   example 2: html_entity_decode('&amp;lt;');
-    //   returns 2: '&lt;'
-
-    var hash_map = {},
-            symbol = '',
-            tmp_str = '',
-            entity = ''
-    tmp_str = string.toString()
-
-    if (false === (hash_map = this.get_html_translation_table('HTML_ENTITIES', quote_style))) {
-        return false
+import { toPhpArrayObject } from "../_helpers/_phpTypes.js";
+import { get_html_translation_table as getHtmlTranslationTable } from "../strings/get_html_translation_table.js";
+export function html_entity_decode(string, quoteStyle) {
+    //      discuss at: https://locutus.io/php/html_entity_decode/
+    // parity verified: PHP 8.3
+    //     original by: john (https://www.jd-tech.net)
+    //        input by: ger
+    //        input by: Ratheous
+    //        input by: Nick Kolosov (https://sammy.ru)
+    //     improved by: Kevin van Zonneveld (https://kvz.io)
+    //     improved by: marc andreu
+    //      revised by: Kevin van Zonneveld (https://kvz.io)
+    //      revised by: Kevin van Zonneveld (https://kvz.io)
+    //     bugfixed by: Onno Marsman (https://twitter.com/onnomarsman)
+    //     bugfixed by: Brett Zamir (https://brett-zamir.me)
+    //     bugfixed by: Fox
+    //       example 1: html_entity_decode('Kevin &amp; van Zonneveld')
+    //       returns 1: 'Kevin & van Zonneveld'
+    //       example 2: html_entity_decode('&amp;lt;')
+    //       returns 2: '&lt;'
+    let tmpStr = string.toString();
+    const hashMapUnknown = getHtmlTranslationTable('HTML_ENTITIES', quoteStyle);
+    if (hashMapUnknown === false || !hashMapUnknown || typeof hashMapUnknown !== 'object') {
+        return false;
     }
-
-    // fix &amp; problem
-    // http://phpjs.org/functions/get_html_translation_table:416#comment_97660
-    delete (hash_map['&'])
-    hash_map['&'] = '&amp;'
-
-    for (symbol in hash_map) {
-        entity = hash_map[symbol]
-        tmp_str = tmp_str.split(entity)
-                .join(symbol)
+    const normalizedHashMap = {};
+    const hashMapObject = toPhpArrayObject(hashMapUnknown);
+    for (const [symbol, entity] of Object.entries(hashMapObject)) {
+        if (typeof entity === 'string') {
+            normalizedHashMap[symbol] = entity;
+        }
     }
-    tmp_str = tmp_str.split('&#039;')
-            .join("'")
-
-    return tmp_str
+    // @todo: &amp; problem
+    // https://locutus.io/php/get_html_translation_table:416#comment_97660
+    delete normalizedHashMap['&'];
+    normalizedHashMap['&'] = '&amp;';
+    for (const [symbol, entity] of Object.entries(normalizedHashMap)) {
+        tmpStr = tmpStr.replaceAll(entity, symbol);
+    }
+    tmpStr = tmpStr.replaceAll('&#039;', "'");
+    return tmpStr;
 }

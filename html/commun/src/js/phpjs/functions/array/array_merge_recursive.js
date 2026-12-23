@@ -1,34 +1,52 @@
-function array_merge_recursive(arr1, arr2) {
-    //  discuss at: http://phpjs.org/functions/array_merge_recursive/
-    // original by: Subhasis Deb
-    //    input by: Brett Zamir (http://brett-zamir.me)
-    // bugfixed by: Kevin van Zonneveld (http://kevin.vanzonneveld.net)
-    //  depends on: array_merge
-    //   example 1: arr1 = {'color': {'favourite': 'read'}, 0: 5}
-    //   example 1: arr2 = {0: 10, 'color': {'favorite': 'green', 0: 'blue'}}
-    //   example 1: array_merge_recursive(arr1, arr2)
-    //   returns 1: {'color': {'favorite': {0: 'red', 1: 'green'}, 0: 'blue'}, 1: 5, 1: 10}
-
-    var idx = ''
-
-    if (arr1 && Object.prototype.toString.call(arr1) === '[object Array]' &&
-            arr2 && Object.prototype.toString.call(arr2) === '[object Array]') {
-        for (idx in arr2) {
-            arr1.push(arr2[idx])
+import { isObjectLike } from "../_helpers/_phpTypes.js";
+function mergeInto(result, source) {
+    let numericIdx = Object.keys(result).filter((key) => parseInt(key, 10) + '' === key + '').length;
+    // Helper to check if a key is numeric (PHP integer-indexed)
+    const isNumericKey = function (key) {
+        return parseInt(key, 10) + '' === key + '';
+    };
+    // Helper to check if value is a plain object (not array)
+    const isPlainObject = function (val) {
+        return isObjectLike(val) && !Array.isArray(val);
+    };
+    for (const [key, sourceValue] of Object.entries(source)) {
+        if (isNumericKey(key)) {
+            result[numericIdx++] = sourceValue;
         }
-    } else if ((arr1 && (arr1 instanceof Object)) && (arr2 && (arr2 instanceof Object))) {
-        for (idx in arr2) {
-            if (idx in arr1) {
-                if (typeof arr1[idx] === 'object' && typeof arr2 === 'object') {
-                    arr1[idx] = this.array_merge(arr1[idx], arr2[idx])
-                } else {
-                    arr1[idx] = arr2[idx]
-                }
-            } else {
-                arr1[idx] = arr2[idx]
+        else if (key in result) {
+            const resultValue = result[key];
+            if (isPlainObject(resultValue) && isPlainObject(sourceValue)) {
+                result[key] = array_merge_recursive(resultValue, sourceValue);
+            }
+            else if (Array.isArray(resultValue)) {
+                resultValue.push(sourceValue);
+            }
+            else {
+                result[key] = [resultValue, sourceValue];
             }
         }
+        else {
+            result[key] = sourceValue;
+        }
     }
-
-    return arr1
+}
+export function array_merge_recursive(...arrays) {
+    //       discuss at: https://locutus.io/php/array_merge_recursive/
+    //      original by: Subhasis Deb
+    //         input by: Brett Zamir (https://brett-zamir.me)
+    //      bugfixed by: Kevin van Zonneveld (https://kvz.io)
+    // reimplemented by: Kevin van Zonneveld (https://kvz.io)
+    //           note 1: Numeric keys are renumbered starting from 0, string keys are preserved
+    //        example 1: var $arr1 = {'color': {'favorite': 'red'}, 0: 5}
+    //        example 1: var $arr2 = {0: 10, 'color': {'favorite': 'green', 0: 'blue'}}
+    //        example 1: array_merge_recursive($arr1, $arr2)
+    //        returns 1: {'color': {'favorite': ['red', 'green'], 0: 'blue'}, 0: 5, 1: 10}
+    if (arrays.length === 0) {
+        return {};
+    }
+    const result = {};
+    for (const array of arrays) {
+        mergeInto(result, array);
+    }
+    return result;
 }

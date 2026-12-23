@@ -1,72 +1,71 @@
-function array_slice(arr, offst, lgth, preserve_keys) {
-    //  discuss at: http://phpjs.org/functions/array_slice/
-    // original by: Brett Zamir (http://brett-zamir.me)
-    //  depends on: is_int
-    //    input by: Brett Zamir (http://brett-zamir.me)
-    // bugfixed by: Kevin van Zonneveld (http://kevin.vanzonneveld.net)
-    //        note: Relies on is_int because !isNaN accepts floats
-    //   example 1: array_slice(["a", "b", "c", "d", "e"], 2, -1);
-    //   returns 1: {0: 'c', 1: 'd'}
-    //   example 2: array_slice(["a", "b", "c", "d", "e"], 2, -1, true);
-    //   returns 2: {2: 'c', 3: 'd'}
-
-    /*
-     if ('callee' in arr && 'length' in arr) {
-     arr = Array.prototype.slice.call(arr);
-     }
-     */
-
-    var key = ''
-
-    if (Object.prototype.toString.call(arr) !== '[object Array]' ||
-            (preserve_keys && offst !== 0)) {
-        // Assoc. array as input or if required as output
-        var lgt = 0,
-                newAssoc = {}
-        for (key in arr) {
-            // if (key !== 'length') {
-            lgt += 1
-            newAssoc[key] = arr[key]
-            // }
+import { is_int as isInt } from "../var/is_int.js";
+export function array_slice(arr, offst, lgth, preserveKeys) {
+    //      discuss at: https://locutus.io/php/array_slice/
+    // parity verified: PHP 8.3
+    //     original by: Brett Zamir (https://brett-zamir.me)
+    //        input by: Brett Zamir (https://brett-zamir.me)
+    //     bugfixed by: Kevin van Zonneveld (https://kvz.io)
+    //          note 1: Relies on is_int because !isNaN accepts floats
+    //       example 1: array_slice(["a", "b", "c", "d", "e"], 2, -1)
+    //       returns 1: [ 'c', 'd' ]
+    //       example 2: array_slice(["a", "b", "c", "d", "e"], 2, -1, true)
+    //       returns 2: {2: 'c', 3: 'd'}
+    const preserve = preserveKeys === true;
+    let result;
+    if (Array.isArray(arr) && !(preserve && offst !== 0)) {
+        if (lgth === undefined) {
+            result = arr.slice(offst);
         }
-        arr = newAssoc
-
-        offst = (offst < 0) ? lgt + offst : offst
-        lgth = lgth === undefined ? lgt : (lgth < 0) ? lgt + lgth - offst : lgth
-
-        var assoc = {}
-        var start = false,
-                it = -1,
-                arrlgth = 0,
-                no_pk_idx = 0
-        for (key in arr) {
-            ++it
-            if (arrlgth >= lgth) {
-                break
-            }
-            if (it == offst) {
-                start = true
-            }
-            if (!start) {
-                continue
-            }
-            ++arrlgth
-            if (this.is_int(key) && !preserve_keys) {
-                assoc[no_pk_idx++] = arr[key]
-            } else {
-                assoc[key] = arr[key]
+        else if (lgth >= 0) {
+            result = arr.slice(offst, offst + lgth);
+        }
+        else {
+            result = arr.slice(offst, lgth);
+        }
+    }
+    else {
+        const sourceAssoc = {};
+        let sourceLength = 0;
+        if (Array.isArray(arr)) {
+            for (let index = 0; index < arr.length; index += 1) {
+                sourceLength += 1;
+                sourceAssoc[String(index)] = arr[index];
             }
         }
-        // Make as array-like object (though length will not be dynamic)
-        // assoc.length = arrlgth;
-        return assoc
+        else {
+            for (const key in arr) {
+                sourceLength += 1;
+                sourceAssoc[key] = arr[key];
+            }
+        }
+        const normalizedOffset = offst < 0 ? sourceLength + offst : offst;
+        const resolvedLength = lgth === undefined ? sourceLength : lgth < 0 ? sourceLength + lgth - normalizedOffset : lgth;
+        const sliced = {};
+        let started = false;
+        let sourceIndex = -1;
+        let collected = 0;
+        let sequentialKey = 0;
+        for (const key in sourceAssoc) {
+            sourceIndex += 1;
+            if (collected >= resolvedLength) {
+                break;
+            }
+            if (sourceIndex === normalizedOffset) {
+                started = true;
+            }
+            if (!started) {
+                continue;
+            }
+            collected += 1;
+            if (isInt(key) && !preserve) {
+                sliced[String(sequentialKey)] = sourceAssoc[key];
+                sequentialKey += 1;
+            }
+            else {
+                sliced[key] = sourceAssoc[key];
+            }
+        }
+        result = sliced;
     }
-
-    if (lgth === undefined) {
-        return arr.slice(offst)
-    } else if (lgth >= 0) {
-        return arr.slice(offst, offst + lgth)
-    } else {
-        return arr.slice(offst, lgth)
-    }
+    return result;
 }

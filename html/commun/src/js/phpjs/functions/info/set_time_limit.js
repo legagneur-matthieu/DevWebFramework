@@ -1,18 +1,14 @@
-function set_time_limit(seconds) {
-    //  discuss at: http://phpjs.org/functions/set_time_limit/
-    // original by: Brett Zamir (http://brett-zamir.me)
-    //        test: skip
-    //   example 1: set_time_limit(4);
+import { getPhpRuntimeBoolean, setPhpRuntimeEntry } from "../_helpers/_phpRuntimeState.js";
+export function set_time_limit(seconds) {
+    //  discuss at: https://locutus.io/php/set_time_limit/
+    // original by: Brett Zamir (https://brett-zamir.me)
+    //        test: skip-all
+    //   example 1: set_time_limit(4)
     //   returns 1: undefined
-
-    // BEGIN REDUNDANT
-    this.php_js = this.php_js || {}
-    // END REDUNDANT
-
-    this.window.setTimeout(function () {
-        if (!this.php_js.timeoutStatus) {
-            this.php_js.timeoutStatus = true
+    setTimeout(function () {
+        if (!getPhpRuntimeBoolean('timeoutStatus', false)) {
+            setPhpRuntimeEntry('timeoutStatus', true);
         }
-        throw 'Maximum execution time exceeded'
-    }, seconds * 1000)
+        throw new Error('Maximum execution time exceeded');
+    }, seconds * 1000);
 }

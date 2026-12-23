@@ -1,33 +1,31 @@
-function strval(str) {
-    //  discuss at: http://phpjs.org/functions/strval/
-    // original by: Brett Zamir (http://brett-zamir.me)
-    // improved by: Kevin van Zonneveld (http://kevin.vanzonneveld.net)
-    // bugfixed by: Brett Zamir (http://brett-zamir.me)
-    //  depends on: gettype
-    //   example 1: strval({red: 1, green: 2, blue: 3, white: 4});
+import { gettype } from "../var/gettype.js";
+export function strval(str) {
+    //  discuss at: https://locutus.io/php/strval/
+    // original by: Brett Zamir (https://brett-zamir.me)
+    // improved by: Kevin van Zonneveld (https://kvz.io)
+    // bugfixed by: Brett Zamir (https://brett-zamir.me)
+    //   example 1: strval({red: 1, green: 2, blue: 3, white: 4})
     //   returns 1: 'Object'
-
-    var type = ''
-
-    if (str === null) {
-        return ''
+    let type = '';
+    if (typeof str === 'undefined') {
+        throw new Error('strval() expects exactly 1 argument, 0 given');
     }
-
-    type = this.gettype(str)
-
+    if (str === null) {
+        return '';
+    }
+    type = gettype(str);
     // Comment out the entire switch if you want JS-like
     // behavior instead of PHP behavior
     switch (type) {
         case 'boolean':
             if (str === true) {
-                return '1'
+                return '1';
             }
-            return ''
+            return '';
         case 'array':
-            return 'Array'
+            return 'Array';
         case 'object':
-            return 'Object'
+            return 'Object';
     }
-
-    return str
+    return String(str);
 }

@@ -1,95 +1,97 @@
-function strtr(str, from, to) {
-    //  discuss at: http://phpjs.org/functions/strtr/
-    // original by: Brett Zamir (http://brett-zamir.me)
+import { krsort } from "../array/krsort.js";
+import { ini_set as iniSet } from "../info/ini_set.js";
+export function strtr(str, trFrom, trTo) {
+    //  discuss at: https://locutus.io/php/strtr/
+    // original by: Brett Zamir (https://brett-zamir.me)
     //    input by: uestla
     //    input by: Alan C
     //    input by: Taras Bogach
     //    input by: jpfle
-    // bugfixed by: Kevin van Zonneveld (http://kevin.vanzonneveld.net)
-    // bugfixed by: Kevin van Zonneveld (http://kevin.vanzonneveld.net)
-    // bugfixed by: Brett Zamir (http://brett-zamir.me)
-    // bugfixed by: Brett Zamir (http://brett-zamir.me)
-    //  depends on: krsort
-    //  depends on: ini_set
-    //   example 1: $trans = {'hello' : 'hi', 'hi' : 'hello'};
+    // bugfixed by: Kevin van Zonneveld (https://kvz.io)
+    // bugfixed by: Kevin van Zonneveld (https://kvz.io)
+    // bugfixed by: Brett Zamir (https://brett-zamir.me)
+    // bugfixed by: Brett Zamir (https://brett-zamir.me)
+    //   example 1: var $trans = {'hello' : 'hi', 'hi' : 'hello'}
     //   example 1: strtr('hi all, I said hello', $trans)
     //   returns 1: 'hello all, I said hi'
-    //   example 2: strtr('äaabaåccasdeöoo', 'äåö','aao');
+    //   example 2: strtr('äaabaåccasdeöoo', 'äåö','aao')
     //   returns 2: 'aaabaaccasdeooo'
-    //   example 3: strtr('ääääääää', 'ä', 'a');
+    //   example 3: strtr('ääääääää', 'ä', 'a')
     //   returns 3: 'aaaaaaaa'
-    //   example 4: strtr('http', 'pthxyz','xyzpth');
+    //   example 4: strtr('http', 'pthxyz','xyzpth')
     //   returns 4: 'zyyx'
-    //   example 5: strtr('zyyx', 'pthxyz','xyzpth');
+    //   example 5: strtr('zyyx', 'pthxyz','xyzpth')
     //   returns 5: 'http'
-    //   example 6: strtr('aa', {'a':1,'aa':2});
+    //   example 6: strtr('aa', {'a':1,'aa':2})
     //   returns 6: '2'
-
-    var fr = '',
-            i = 0,
-            j = 0,
-            lenStr = 0,
-            lenFrom = 0,
-            tmpStrictForIn = false,
-            fromTypeStr = '',
-            toTypeStr = '',
-            istr = ''
-    var tmpFrom = []
-    var tmpTo = []
-    var ret = ''
-    var match = false
-
+    let fr = '';
+    let i = 0;
+    let j = 0;
+    let lenStr = 0;
+    let lenFrom = 0;
+    let sortByReference = false;
+    let istr = '';
+    const tmpFrom = [];
+    const tmpTo = [];
+    let ret = '';
+    let match = false;
     // Received replace_pairs?
-    // Convert to normal from->to chars
-    if (typeof from === 'object') {
+    // Convert to normal trFrom->trTo chars
+    if (typeof trFrom === 'object' && !Array.isArray(trFrom)) {
         // Not thread-safe; temporarily set to true
-        tmpStrictForIn = this.ini_set('phpjs.strictForIn', false)
-        from = this.krsort(from)
-        this.ini_set('phpjs.strictForIn', tmpStrictForIn)
-
-        for (fr in from) {
-            if (from.hasOwnProperty(fr)) {
-                tmpFrom.push(fr)
-                tmpTo.push(from[fr])
-            }
-        }
-
-        from = tmpFrom
-        to = tmpTo
-    }
-
-    // Walk through subject and replace chars when needed
-    lenStr = str.length
-    lenFrom = from.length
-    fromTypeStr = typeof from === 'string'
-    toTypeStr = typeof to === 'string'
-
-    for (i = 0; i < lenStr; i++) {
-        match = false
-        if (fromTypeStr) {
-            istr = str.charAt(i)
-            for (j = 0; j < lenFrom; j++) {
-                if (istr == from.charAt(j)) {
-                    match = true
-                    break
+        // @todo: Don't rely on ini here, use internal krsort instead
+        sortByReference = iniSet('locutus.sortByReference', false);
+        const sorted = krsort(trFrom);
+        iniSet('locutus.sortByReference', sortByReference);
+        if (typeof sorted === 'object') {
+            for (fr in sorted) {
+                if (sorted.hasOwnProperty(fr)) {
+                    tmpFrom.push(fr);
+                    tmpTo.push(sorted[fr]);
                 }
             }
-        } else {
+        }
+        trFrom = tmpFrom;
+        trTo = tmpTo;
+    }
+    // Walk through subject and replace chars when needed
+    lenStr = str.length;
+    lenFrom = typeof trFrom === 'string' ? trFrom.length : trFrom.length;
+    const fromStr = typeof trFrom === 'string' ? trFrom : null;
+    const fromArr = Array.isArray(trFrom) ? trFrom : null;
+    const toStr = typeof trTo === 'string' ? trTo : null;
+    const toArr = Array.isArray(trTo) ? trTo : null;
+    for (i = 0; i < lenStr; i++) {
+        match = false;
+        if (fromStr) {
+            istr = str.charAt(i);
             for (j = 0; j < lenFrom; j++) {
-                if (str.substr(i, from[j].length) == from[j]) {
-                    match = true
+                if (istr === fromStr.charAt(j)) {
+                    match = true;
+                    break;
+                }
+            }
+        }
+        else if (fromArr) {
+            for (j = 0; j < lenFrom; j++) {
+                const fromVal = fromArr[j];
+                if (fromVal === undefined) {
+                    continue;
+                }
+                if (str.substr(i, fromVal.length) === fromVal) {
+                    match = true;
                     // Fast forward
-                    i = (i + from[j].length) - 1
-                    break
+                    i = i + fromVal.length - 1;
+                    break;
                 }
             }
         }
         if (match) {
-            ret += toTypeStr ? to.charAt(j) : to[j]
-        } else {
-            ret += str.charAt(i)
+            ret += toStr ? toStr.charAt(j) : toArr ? toArr[j] : '';
+        }
+        else {
+            ret += str.charAt(i);
         }
     }
-
-    return ret
+    return ret;
 }

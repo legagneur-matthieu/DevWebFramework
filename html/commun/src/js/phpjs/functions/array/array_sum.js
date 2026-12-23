@@ -1,33 +1,29 @@
-function array_sum(array) {
-    //  discuss at: http://phpjs.org/functions/array_sum/
-    // original by: Kevin van Zonneveld (http://kevin.vanzonneveld.net)
+import { toPhpArrayObject } from "../_helpers/_phpTypes.js";
+export function array_sum(array) {
+    //  discuss at: https://locutus.io/php/array_sum/
+    // original by: Kevin van Zonneveld (https://kvz.io)
     // bugfixed by: Nate
     // bugfixed by: Gilbert
-    // improved by: David Pilia (http://www.beteck.it/)
-    // improved by: Brett Zamir (http://brett-zamir.me)
-    //   example 1: array_sum([4, 9, 182.6]);
+    // improved by: David Pilia (https://www.beteck.it/)
+    // improved by: Brett Zamir (https://brett-zamir.me)
+    //   example 1: array_sum([4, 9, 182.6])
     //   returns 1: 195.6
-    //   example 2: total = []; index = 0.1; for (y=0; y < 12; y++){total[y] = y + index;}
-    //   example 2: array_sum(total);
+    //   example 2: var $total = []
+    //   example 2: var $index = 0.1
+    //   example 2: for (var $y = 0; $y < 12; $y++){ $total[$y] = $y + $index }
+    //   example 2: array_sum($total)
     //   returns 2: 67.2
-
-    var key, sum = 0
-
-    if (array && typeof array === 'object' && array.change_key_case) {
-        // Duck-type check for our own array()-created PHPJS_Array
-        return array.sum.apply(array, Array.prototype.slice.call(arguments, 0))
-    }
-
+    let sum = 0;
     // input sanitation
-    if (typeof array !== 'object') {
-        return null
+    if (array === null || typeof array !== 'object') {
+        return null;
     }
-
-    for (key in array) {
-        if (!isNaN(parseFloat(array[key]))) {
-            sum += parseFloat(array[key])
+    const values = toPhpArrayObject(array);
+    for (const value of Object.values(values)) {
+        const parsed = parseFloat(String(value));
+        if (!isNaN(parsed)) {
+            sum += parsed;
         }
     }
-
-    return sum
+    return sum;
 }

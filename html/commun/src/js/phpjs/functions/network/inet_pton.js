@@ -1,50 +1,71 @@
-function inet_pton(a) {
-    //  discuss at: http://phpjs.org/functions/inet_pton/
-    // original by: Theriault
-    //   example 1: inet_pton('::');
-    //   returns 1: '\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0'
-    //   example 2: inet_pton('127.0.0.1');
-    //   returns 2: '\x7F\x00\x00\x01'
-
-    var r, m, x, i, j, f = String.fromCharCode
+export function inet_pton(a) {
+    //      discuss at: https://locutus.io/php/inet_pton/
+    // parity verified: PHP 8.3
+    //     original by: Theriault (https://github.com/Theriault)
+    //     improved by: alromh87 and JamieSlome
+    //       example 1: inet_pton('::')
+    //       returns 1: '\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0'
+    //       example 2: inet_pton('127.0.0.1')
+    //       returns 2: '\x7F\x00\x00\x01'
+    const f = String.fromCharCode;
     // IPv4
-    m = a.match(/^(?:\d{1,3}(?:\.|$)){4}/)
-    if (m) {
-        m = m[0].split('.')
-        m = f(m[0]) + f(m[1]) + f(m[2]) + f(m[3])
+    const ipv4Match = a.match(/^(?:\d{1,3}(?:\.|$)){4}/);
+    if (ipv4Match) {
+        const octets = ipv4Match[0]
+            .split('.')
+            .slice(0, 4)
+            .map((part) => Number.parseInt(part, 10));
+        const [a0, a1, a2, a3] = octets;
+        if (a0 === undefined ||
+            a1 === undefined ||
+            a2 === undefined ||
+            a3 === undefined ||
+            octets.some((octet) => Number.isNaN(octet) || octet < 0 || octet > 255)) {
+            return false;
+        }
+        const packed = f(a0, a1, a2, a3);
         // Return if 4 bytes, otherwise false.
-        return m.length === 4 ? m : false
+        return packed.length === 4 ? packed : false;
     }
-    r = /^((?:[\da-f]{1,4}(?::|)){0,8})(::)?((?:[\da-f]{1,4}(?::|)){0,8})$/
     // IPv6
-    m = a.match(r)
-    if (m) {
-        // Translate each hexadecimal value.
-        for (j = 1; j < 4; j++) {
-            // Indice 2 is :: and if no length, continue.
-            if (j === 2 || m[j].length === 0) {
-                continue
-            }
-            m[j] = m[j].split(':')
-            for (i = 0; i < m[j].length; i++) {
-                m[j][i] = parseInt(m[j][i], 16)
-                // Would be NaN if it was blank, return false.
-                if (isNaN(m[j][i])) {
-                    // Invalid IP.
-                    return false
-                }
-                m[j][i] = f(m[j][i] >> 8) + f(m[j][i] & 0xFF)
-            }
-            m[j] = m[j].join('')
-        }
-        x = m[1].length + m[3].length
-        if (x === 16) {
-            return m[1] + m[3]
-        } else if (x < 16 && m[2].length > 0) {
-            return m[1] + (new Array(16 - x + 1))
-                    .join('\x00') + m[3]
-        }
+    if (a.length > 39) {
+        return false;
     }
-    // Invalid IP.
-    return false
+    const segments = a.split('::');
+    if (segments.length > 2) {
+        return false;
+    } // :: can't be used more than once in IPv6.
+    const reHexDigits = /^[\da-f]{1,4}$/i;
+    const packedSegments = [];
+    for (const segment of segments) {
+        if (segment.length === 0) {
+            packedSegments.push('');
+            continue;
+        }
+        const hextets = segment.split(':');
+        let packed = '';
+        for (const hextetSource of hextets) {
+            const hextet = hextetSource;
+            // check if valid hex string up to 4 chars
+            if (!reHexDigits.test(hextet)) {
+                return false;
+            }
+            const parsedHextet = parseInt(hextet, 16);
+            // Would be NaN if it was blank, return false.
+            if (Number.isNaN(parsedHextet)) {
+                // Invalid IP.
+                return false;
+            }
+            packed += f(parsedHextet >> 8, parsedHextet & 0xff);
+        }
+        packedSegments.push(packed);
+    }
+    const bytesLength = packedSegments.reduce((total, part) => total + part.length, 0);
+    if (bytesLength > 16) {
+        return false;
+    }
+    if (segments.length === 1 && bytesLength !== 16) {
+        return false;
+    }
+    return packedSegments.join('\x00'.repeat(16 - bytesLength));
 }

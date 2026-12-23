@@ -1,42 +1,33 @@
-function array_keys(input, search_value, argStrict) {
-    //  discuss at: http://phpjs.org/functions/array_keys/
-    // original by: Kevin van Zonneveld (http://kevin.vanzonneveld.net)
-    //    input by: Brett Zamir (http://brett-zamir.me)
-    //    input by: P
-    // bugfixed by: Kevin van Zonneveld (http://kevin.vanzonneveld.net)
-    // bugfixed by: Brett Zamir (http://brett-zamir.me)
-    // improved by: jd
-    // improved by: Brett Zamir (http://brett-zamir.me)
-    //   example 1: array_keys( {firstname: 'Kevin', surname: 'van Zonneveld'} );
-    //   returns 1: {0: 'firstname', 1: 'surname'}
-
-    var search = typeof search_value !== 'undefined',
-            tmp_arr = [],
-            strict = !!argStrict,
-            include = true,
-            key = ''
-
-    if (input && typeof input === 'object' && input.change_key_case) {
-        // Duck-type check for our own array()-created PHPJS_Array
-        return input.keys(search_value, argStrict)
-    }
-
-    for (key in input) {
-        if (input.hasOwnProperty(key)) {
-            include = true
-            if (search) {
-                if (strict && input[key] !== search_value) {
-                    include = false
-                } else if (input[key] != search_value) {
-                    include = false
-                }
+import { normalizeArrayKey } from "../_helpers/_phpTypes.js";
+export function array_keys(input, searchValue, argStrict) {
+    //      discuss at: https://locutus.io/php/array_keys/
+    // parity verified: PHP 8.3
+    //     original by: Kevin van Zonneveld (https://kvz.io)
+    //        input by: Brett Zamir (https://brett-zamir.me)
+    //        input by: P
+    //     bugfixed by: Kevin van Zonneveld (https://kvz.io)
+    //     bugfixed by: Brett Zamir (https://brett-zamir.me)
+    //     improved by: jd
+    //     improved by: Brett Zamir (https://brett-zamir.me)
+    //       example 1: array_keys( {firstname: 'Kevin', surname: 'van Zonneveld'} )
+    //       returns 1: [ 'firstname', 'surname' ]
+    const search = typeof searchValue !== 'undefined';
+    const tmpArr = [];
+    const strict = !!argStrict;
+    let include = true;
+    for (const [key, value] of Object.entries(input)) {
+        include = true;
+        if (search) {
+            if (strict && value !== searchValue) {
+                include = false;
             }
-
-            if (include) {
-                tmp_arr[tmp_arr.length] = key
+            else if (value !== searchValue) {
+                include = false;
             }
         }
+        if (include) {
+            tmpArr.push(normalizeArrayKey(key));
+        }
     }
-
-    return tmp_arr
+    return tmpArr;
 }

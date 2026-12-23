@@ -1,47 +1,39 @@
-function assert_options(what, value) {
-    //  discuss at: http://phpjs.org/functions/assert_options/
-    // original by: Brett Zamir (http://brett-zamir.me)
-    //   example 1: assert_options('ASSERT_CALLBACK');
+import { ini_get } from "./ini_get.js";
+export function assert_options(what, _value) {
+    //  discuss at: https://locutus.io/php/assert_options/
+    // original by: Brett Zamir (https://brett-zamir.me)
+    //   example 1: assert_options('ASSERT_CALLBACK')
     //   returns 1: null
-
-    // BEGIN REDUNDANT
-    this.php_js = this.php_js || {}
-    this.php_js.ini = this.php_js.ini || {}
-    this.php_js.assert_values = this.php_js.assert_values || {}
-    // END REDUNDANT
-
-    var ini, dflt
+    let iniKey;
+    let defaultVal;
     switch (what) {
         case 'ASSERT_ACTIVE':
-            ini = 'assert.active'
-            dflt = 1
-            break
-        case 'ASSERT_WARNING':
-            ini = 'assert.warning'
-            dflt = 1
-            throw 'We have not yet implemented warnings for us to throw in JavaScript (assert_options())'
+            iniKey = 'assert.active';
+            defaultVal = 1;
+            break;
+        case 'ASSERT_WARNING': {
+            iniKey = 'assert.warning';
+            defaultVal = 1;
+            let msg = 'We have not yet implemented warnings for us to throw ';
+            msg += 'in JavaScript (assert_options())';
+            throw new Error(msg);
+        }
         case 'ASSERT_BAIL':
-            ini = 'assert.bail'
-            dflt = 0
-            break
+            iniKey = 'assert.bail';
+            defaultVal = 0;
+            break;
         case 'ASSERT_QUIET_EVAL':
-            ini = 'assert.quiet_eval'
-            dflt = 0
-            break
+            iniKey = 'assert.quiet_eval';
+            defaultVal = 0;
+            break;
         case 'ASSERT_CALLBACK':
-            ini = 'assert.callback'
-            dflt = null
-            break
+            iniKey = 'assert.callback';
+            defaultVal = null;
+            break;
         default:
-            throw 'Improper type for assert_options()'
+            throw new Error('Improper type for assert_options()');
     }
     // I presume this is to be the most recent value, instead of the default value
-    var originalValue = this.php_js.assert_values[ini] || (this.php_js.ini[ini] && this.php_js.ini[ini].local_value) ||
-            dflt
-
-    if (value) {
-        // We use 'ini' instead of 'what' as key to be more convenient for assert() to test for current value
-        this.php_js.assert_values[ini] = value
-    }
-    return originalValue
+    const iniVal = ini_get(iniKey);
+    return iniVal === '' ? defaultVal : iniVal;
 }

@@ -1,29 +1,39 @@
-function array_combine(keys, values) {
-    //  discuss at: http://phpjs.org/functions/array_combine/
-    // original by: Kevin van Zonneveld (http://kevin.vanzonneveld.net)
-    // improved by: Brett Zamir (http://brett-zamir.me)
-    //   example 1: array_combine([0,1,2], ['kevin','van','zonneveld']);
+export function array_combine(keys, values) {
+    //  discuss at: https://locutus.io/php/array_combine/
+    // original by: Kevin van Zonneveld (https://kvz.io)
+    // improved by: Brett Zamir (https://brett-zamir.me)
+    //   example 1: array_combine([0,1,2], ['kevin','van','zonneveld'])
     //   returns 1: {0: 'kevin', 1: 'van', 2: 'zonneveld'}
-
-    var new_array = {},
-            keycount = keys && keys.length,
-            i = 0
-
+    const newArray = {};
+    let i = 0;
     // input sanitation
-    if (typeof keys !== 'object' || typeof values !== 'object' || // Only accept arrays or array-like objects
-            typeof keycount !== 'number' || typeof values.length !== 'number' || !keycount) {
-        // Require arrays to have a count
-        return false
+    // Only accept arrays or array-like objects
+    // Require arrays to have a count
+    if (typeof keys !== 'object') {
+        return false;
     }
-
+    if (typeof values !== 'object') {
+        return false;
+    }
+    if (typeof keys.length !== 'number') {
+        return false;
+    }
+    if (typeof values.length !== 'number') {
+        return false;
+    }
+    if (!keys.length) {
+        return false;
+    }
     // number of elements does not match
-    if (keycount != values.length) {
-        return false
+    if (keys.length !== values.length) {
+        return false;
     }
-
-    for (i = 0; i < keycount; i++) {
-        new_array[keys[i]] = values[i]
+    for (i = 0; i < keys.length; i++) {
+        const value = values[i];
+        if (typeof value === 'undefined') {
+            return false;
+        }
+        newArray[String(keys[i])] = value;
     }
-
-    return new_array
+    return newArray;
 }

@@ -1,190 +1,192 @@
-function sprintf() {
-    //  discuss at: http://phpjs.org/functions/sprintf/
-    // original by: Ash Searle (http://hexmen.com/blog/)
-    // improved by: Michael White (http://getsprink.com)
-    // improved by: Jack
-    // improved by: Kevin van Zonneveld (http://kevin.vanzonneveld.net)
-    // improved by: Kevin van Zonneveld (http://kevin.vanzonneveld.net)
-    // improved by: Kevin van Zonneveld (http://kevin.vanzonneveld.net)
-    // improved by: Dj
-    // improved by: Allidylls
-    //    input by: Paulo Freitas
-    //    input by: Brett Zamir (http://brett-zamir.me)
-    //   example 1: sprintf("%01.2f", 123.1);
-    //   returns 1: 123.10
-    //   example 2: sprintf("[%10s]", 'monkey');
-    //   returns 2: '[    monkey]'
-    //   example 3: sprintf("[%'#10s]", 'monkey');
-    //   returns 3: '[####monkey]'
-    //   example 4: sprintf("%d", 123456789012345);
-    //   returns 4: '123456789012345'
-    //   example 5: sprintf('%-03s', 'E');
-    //   returns 5: 'E00'
-
-    var regex = /%%|%(\d+\$)?([\-+\'#0 ]*)(\*\d+\$|\*|\d+)?(?:\.(\*\d+\$|\*|\d+))?([scboxXuideEfFgG])/g
-    var a = arguments
-    var i = 0
-    var format = a[i++]
-
-    // pad()
-    var pad = function (str, len, chr, leftJustify) {
+export function sprintf(format, ...args) {
+    //      discuss at: https://locutus.io/php/sprintf/
+    // parity verified: PHP 8.3
+    //     original by: Ash Searle (https://hexmen.com/blog/)
+    //     improved by: Michael White (https://getsprink.com)
+    //     improved by: Jack
+    //     improved by: Kevin van Zonneveld (https://kvz.io)
+    //     improved by: Kevin van Zonneveld (https://kvz.io)
+    //     improved by: Kevin van Zonneveld (https://kvz.io)
+    //     improved by: Dj
+    //     improved by: Allidylls
+    //        input by: Paulo Freitas
+    //        input by: Brett Zamir (https://brett-zamir.me)
+    //     improved by: Rafał Kukawski (https://kukawski.pl)
+    //       example 1: sprintf("%01.2f", 123.1)
+    //       returns 1: '123.10'
+    //       example 2: sprintf("[%10s]", 'monkey')
+    //       returns 2: '[    monkey]'
+    //       example 3: sprintf("[%'#10s]", 'monkey')
+    //       returns 3: '[####monkey]'
+    //       example 4: sprintf("%d", 123456789012345)
+    //       returns 4: '123456789012345'
+    //       example 5: sprintf('%-03s', 'E')
+    //       returns 5: 'E00'
+    //       example 6: sprintf('%+010d', 9)
+    //       returns 6: '+000000009'
+    //       example 7: sprintf('%+0\'@10d', 9)
+    //       returns 7: '@@@@@@@@+9'
+    //       example 8: sprintf('%.f', 3.14)
+    //       returns 8: '3.140000'
+    //       example 9: sprintf('%% %2$d', 1, 2)
+    //       returns 9: '% 2'
+    const regex = /%%|%(?:(\d+)\$)?((?:[-+#0 ]|'[\s\S])*)(\d+)?(?:\.(\d*))?([\s\S])/g;
+    const callArgs = [format, ...args];
+    let i = 1;
+    const _pad = function (str, len, chr, leftJustify) {
         if (!chr) {
-            chr = ' '
+            chr = ' ';
         }
-        var padding = (str.length >= len) ? '' : new Array(1 + len - str.length >>> 0)
-                .join(chr)
-        return leftJustify ? str + padding : padding + str
-    }
-
-    // justify()
-    var justify = function (value, prefix, leftJustify, minWidth, zeroPad, customPadChar) {
-        var diff = minWidth - value.length
+        const padding = str.length >= len ? '' : new Array((1 + len - str.length) >>> 0).join(chr);
+        return leftJustify ? str + padding : padding + str;
+    };
+    const justify = function (value, prefix, leftJustify, minWidth, padChar) {
+        const diff = minWidth - value.length;
         if (diff > 0) {
-            if (leftJustify || !zeroPad) {
-                value = pad(value, minWidth, customPadChar, leftJustify)
-            } else {
-                value = value.slice(0, prefix.length) + pad('', diff, '0', true) + value.slice(prefix.length)
+            // when padding with zeros
+            // on the left side
+            // keep sign (+ or -) in front
+            if (!leftJustify && padChar === '0') {
+                value = [value.slice(0, prefix.length), _pad('', diff, '0', true), value.slice(prefix.length)].join('');
+            }
+            else {
+                value = _pad(value, minWidth, padChar, leftJustify);
             }
         }
-        return value
-    }
-
-    // formatBaseX()
-    var formatBaseX = function (value, base, prefix, leftJustify, minWidth, precision, zeroPad) {
+        return value;
+    };
+    const _formatBaseX = function (value, base, leftJustify, minWidth, precision, padChar) {
         // Note: casts negative numbers to positive ones
-        var number = value >>> 0
-        prefix = (prefix && number && {
-            '2': '0b',
-            '8': '0',
-            '16': '0x'
-        }[base]) || ''
-        value = prefix + pad(number.toString(base), precision || 0, '0', false)
-        return justify(value, prefix, leftJustify, minWidth, zeroPad)
-    }
-
-    // formatString()
-    var formatString = function (value, leftJustify, minWidth, precision, zeroPad, customPadChar) {
+        const number = Number(value) >>> 0;
+        const padded = _pad(number.toString(base), precision || 0, '0', false);
+        return justify(padded, '', leftJustify, minWidth, padChar);
+    };
+    // _formatString()
+    const _formatString = function (value, leftJustify, minWidth, precision, customPadChar) {
         if (precision !== null && precision !== undefined) {
-            value = value.slice(0, precision)
+            value = value.slice(0, precision);
         }
-        return justify(value, '', leftJustify, minWidth, zeroPad, customPadChar)
-    }
-
+        return justify(value, '', leftJustify, minWidth, customPadChar);
+    };
     // doFormat()
-    var doFormat = function (substring, valueIndex, flags, minWidth, precision, type) {
-        var number, prefix, method, textTransform, value
-
+    const doFormat = function (substring, argIndex, modifiers, minWidthRaw, precisionRaw, specifier) {
+        let number = 0;
+        let prefix = '';
+        let value;
         if (substring === '%%') {
-            return '%'
+            return '%';
         }
-
-        // parse flags
-        var leftJustify = false
-        var positivePrefix = ''
-        var zeroPad = false
-        var prefixBaseX = false
-        var customPadChar = ' '
-        var flagsl = flags.length
-        var j
-        for (j = 0; flags && j < flagsl; j++) {
-            switch (flags.charAt(j)) {
+        // parse modifiers
+        let padChar = ' '; // pad with spaces by default
+        let leftJustify = false;
+        let positiveNumberPrefix = '';
+        let j = 0;
+        let l = 0;
+        for (j = 0, l = modifiers.length; j < l; j++) {
+            switch (modifiers.charAt(j)) {
                 case ' ':
-                    positivePrefix = ' '
-                    break
-                case '+':
-                    positivePrefix = '+'
-                    break
-                case '-':
-                    leftJustify = true
-                    break
-                case "'":
-                    customPadChar = flags.charAt(j + 1)
-                    break
                 case '0':
-                    zeroPad = true
-                    customPadChar = '0'
-                    break
-                case '#':
-                    prefixBaseX = true
-                    break
+                    padChar = modifiers.charAt(j);
+                    break;
+                case '+':
+                    positiveNumberPrefix = '+';
+                    break;
+                case '-':
+                    leftJustify = true;
+                    break;
+                case "'":
+                    if (j + 1 < l) {
+                        padChar = modifiers.charAt(j + 1);
+                        j++;
+                    }
+                    break;
             }
         }
-
-        // parameters may be null, undefined, empty-string or real valued
-        // we want to ignore null, undefined and empty-string values
-        if (!minWidth) {
-            minWidth = 0
-        } else if (minWidth === '*') {
-            minWidth = +a[i++]
-        } else if (minWidth.charAt(0) === '*') {
-            minWidth = +a[minWidth.slice(1, -1)]
-        } else {
-            minWidth = +minWidth
+        let minWidthNum = 0;
+        if (!minWidthRaw) {
+            minWidthNum = 0;
         }
-
-        // Note: undocumented perl feature:
-        if (minWidth < 0) {
-            minWidth = -minWidth
-            leftJustify = true
+        else {
+            minWidthNum = +minWidthRaw;
         }
-
-        if (!isFinite(minWidth)) {
-            throw new Error('sprintf: (minimum-)width must be finite')
+        if (!isFinite(minWidthNum)) {
+            throw new Error('Width must be finite');
         }
-
-        if (!precision) {
-            precision = 'fFeE'.indexOf(type) > -1 ? 6 : (type === 'd') ? 0 : undefined
-        } else if (precision === '*') {
-            precision = +a[i++]
-        } else if (precision.charAt(0) === '*') {
-            precision = +a[precision.slice(1, -1)]
-        } else {
-            precision = +precision
+        let precisionNum;
+        if (!precisionRaw) {
+            precisionNum = specifier === 'd' ? 0 : 'fFeE'.includes(specifier) ? 6 : undefined;
         }
-
-        // grab value using valueIndex if required?
-        value = valueIndex ? a[valueIndex.slice(0, -1)] : a[i++]
-
-        switch (type) {
+        else {
+            precisionNum = +precisionRaw;
+        }
+        if (argIndex && +argIndex === 0) {
+            throw new Error('Argument number must be greater than zero');
+        }
+        if (argIndex && +argIndex >= callArgs.length) {
+            throw new Error('Too few arguments');
+        }
+        value = argIndex ? callArgs[+argIndex] : callArgs[i++];
+        switch (specifier) {
+            case '%':
+                return '%';
             case 's':
-                return formatString(String(value), leftJustify, minWidth, precision, zeroPad, customPadChar)
+                return _formatString(String(value), leftJustify, minWidthNum, precisionNum, padChar);
             case 'c':
-                return formatString(String.fromCharCode(+value), leftJustify, minWidth, precision, zeroPad)
+                return _formatString(String.fromCharCode(+String(value)), leftJustify, minWidthNum, precisionNum, padChar);
             case 'b':
-                return formatBaseX(value, 2, prefixBaseX, leftJustify, minWidth, precision, zeroPad)
+                return _formatBaseX(value, 2, leftJustify, minWidthNum, precisionNum, padChar);
             case 'o':
-                return formatBaseX(value, 8, prefixBaseX, leftJustify, minWidth, precision, zeroPad)
+                return _formatBaseX(value, 8, leftJustify, minWidthNum, precisionNum, padChar);
             case 'x':
-                return formatBaseX(value, 16, prefixBaseX, leftJustify, minWidth, precision, zeroPad)
+                return _formatBaseX(value, 16, leftJustify, minWidthNum, precisionNum, padChar);
             case 'X':
-                return formatBaseX(value, 16, prefixBaseX, leftJustify, minWidth, precision, zeroPad)
-                        .toUpperCase()
+                return _formatBaseX(value, 16, leftJustify, minWidthNum, precisionNum, padChar).toUpperCase();
             case 'u':
-                return formatBaseX(value, 10, prefixBaseX, leftJustify, minWidth, precision, zeroPad)
+                return _formatBaseX(value, 10, leftJustify, minWidthNum, precisionNum, padChar);
             case 'i':
             case 'd':
-                number = +value || 0
+                number = +String(value) || 0;
                 // Plain Math.round doesn't just truncate
-                number = Math.round(number - number % 1)
-                prefix = number < 0 ? '-' : positivePrefix
-                value = prefix + pad(String(Math.abs(number)), precision, '0', false)
-                return justify(value, prefix, leftJustify, minWidth, zeroPad)
+                number = Math.round(number - (number % 1));
+                prefix = number < 0 ? '-' : positiveNumberPrefix;
+                value = prefix + _pad(String(Math.abs(number)), precisionNum ?? 0, '0', false);
+                if (leftJustify && padChar === '0') {
+                    // can't right-pad 0s on integers
+                    padChar = ' ';
+                }
+                return justify(String(value), prefix, leftJustify, minWidthNum, padChar);
             case 'e':
             case 'E':
-            case 'f': // Should handle locales (as per setlocale)
+            case 'f': // @todo: Should handle locales (as per setlocale)
             case 'F':
             case 'g':
-            case 'G':
-                number = +value
-                prefix = number < 0 ? '-' : positivePrefix
-                method = ['toExponential', 'toFixed', 'toPrecision']['efg'.indexOf(type.toLowerCase())]
-                textTransform = ['toString', 'toUpperCase']['eEfFgG'.indexOf(type) % 2]
-                value = prefix + Math.abs(number)[method](precision)
-                return justify(value, prefix, leftJustify, minWidth, zeroPad)[textTransform]()
+            case 'G': {
+                number = +String(value);
+                prefix = number < 0 ? '-' : positiveNumberPrefix;
+                const methodIndex = 'efg'.indexOf(specifier.toLowerCase());
+                const absNumber = Math.abs(number);
+                let floatResult = '';
+                if (methodIndex === 0) {
+                    floatResult = absNumber.toExponential(precisionNum);
+                }
+                else if (methodIndex === 1) {
+                    floatResult = absNumber.toFixed(precisionNum);
+                }
+                else {
+                    floatResult = absNumber.toPrecision(precisionNum);
+                }
+                const justified = justify(prefix + floatResult, prefix, leftJustify, minWidthNum, padChar);
+                return 'eEfFgG'.indexOf(specifier) % 2 === 0 ? justified : justified.toUpperCase();
+            }
             default:
-                return substring
+                // unsupported specifier, consume that char and return empty
+                return '';
         }
+    };
+    try {
+        return format.replace(regex, doFormat);
     }
-
-    return format.replace(regex, doFormat)
+    catch (_err) {
+        return false;
+    }
 }

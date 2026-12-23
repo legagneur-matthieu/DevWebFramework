@@ -1,26 +1,15 @@
-function call_user_func(cb) {
-    //  discuss at: http://phpjs.org/functions/call_user_func/
-    // original by: Brett Zamir (http://brett-zamir.me)
-    // improved by: Diplom@t (http://difane.com/)
-    // improved by: Brett Zamir (http://brett-zamir.me)
-    //   example 1: call_user_func('isNaN', 'a');
+import { call_user_func_array as callUserFuncArray } from "../funchand/call_user_func_array.js";
+export function call_user_func(cb, ...parameters) {
+    //  discuss at: https://locutus.io/php/call_user_func/
+    // original by: Brett Zamir (https://brett-zamir.me)
+    // improved by: Diplom@t (https://difane.com/)
+    // improved by: Brett Zamir (https://brett-zamir.me)
+    //      note 1: Depends on call_user_func_array which in turn depends on the `cb` that is passed,
+    //      note 1: this function can use `eval`.
+    //      note 1: The `eval` input is however checked to only allow valid function names,
+    //      note 1: So it should not be unsafer than uses without eval (seeing as you can)
+    //      note 1: already pass any function to be executed here.
+    //   example 1: call_user_func('isNaN', 'a')
     //   returns 1: true
-
-    var func
-
-    if (typeof cb === 'string') {
-        func = (typeof this[cb] === 'function') ? this[cb] : func = (new Function(null, 'return ' + cb))()
-    } else if (Object.prototype.toString.call(cb) === '[object Array]') {
-        func = (typeof cb[0] === 'string') ? eval(cb[0] + "['" + cb[1] + "']") : func = cb[0][cb[1]]
-    } else if (typeof cb === 'function') {
-        func = cb
-    }
-
-    if (typeof func !== 'function') {
-        throw new Error(func + ' is not a valid function')
-    }
-
-    var parameters = Array.prototype.slice.call(arguments, 1)
-    return (typeof cb[0] === 'string') ? func.apply(eval(cb[0]), parameters) : (typeof cb[0] !== 'object') ? func.apply(
-            null, parameters) : func.apply(cb[0], parameters)
+    return callUserFuncArray(cb, parameters);
 }

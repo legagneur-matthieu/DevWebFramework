@@ -1,9 +1,9 @@
-function split(delimiter, string) {
-    //  discuss at: http://phpjs.org/functions/split/
-    // original by: Kevin van Zonneveld (http://kevin.vanzonneveld.net)
-    //  depends on: explode
-    //   example 1: split(' ', 'Kevin van Zonneveld');
-    //   returns 1: {0: 'Kevin', 1: 'van', 2: 'Zonneveld'}
-
-    return this.explode(delimiter, string)
+import { explode } from "../strings/explode.js";
+export function split(delimiter, string) {
+    //      discuss at: https://locutus.io/php/split/
+    // parity verified: PHP 8.3
+    //     original by: Kevin van Zonneveld (https://kvz.io)
+    //       example 1: split(' ', 'Kevin van Zonneveld')
+    //       returns 1: ['Kevin', 'van', 'Zonneveld']
+    return explode(delimiter, string);
 }

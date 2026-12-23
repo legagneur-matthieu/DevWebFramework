@@ -1,30 +1,36 @@
-function implode(glue, pieces) {
-    //  discuss at: http://phpjs.org/functions/implode/
-    // original by: Kevin van Zonneveld (http://kevin.vanzonneveld.net)
-    // improved by: Waldo Malqui Silva (http://waldo.malqui.info)
-    // improved by: Itsacon (http://www.itsacon.net/)
-    // bugfixed by: Brett Zamir (http://brett-zamir.me)
-    //   example 1: implode(' ', ['Kevin', 'van', 'Zonneveld']);
-    //   returns 1: 'Kevin van Zonneveld'
-    //   example 2: implode(' ', {first:'Kevin', last: 'van Zonneveld'});
-    //   returns 2: 'Kevin van Zonneveld'
-
-    var i = '',
-            retVal = '',
-            tGlue = ''
-    if (arguments.length === 1) {
-        pieces = glue
-        glue = ''
+export function implode(...providedArgs) {
+    //      discuss at: https://locutus.io/php/implode/
+    // parity verified: PHP 8.3
+    //     original by: Kevin van Zonneveld (https://kvz.io)
+    //     improved by: Waldo Malqui Silva (https://waldo.malqui.info)
+    //     improved by: Itsacon (https://www.itsacon.net/)
+    //     bugfixed by: Brett Zamir (https://brett-zamir.me)
+    //       example 1: implode(' ', ['Kevin', 'van', 'Zonneveld'])
+    //       returns 1: 'Kevin van Zonneveld'
+    //       example 2: implode(' ', {first:'Kevin', last: 'van Zonneveld'})
+    //       returns 2: 'Kevin van Zonneveld'
+    let retVal = '';
+    let tGlue = '';
+    let actualGlue = '';
+    let actualPieces;
+    if (providedArgs.length === 1) {
+        const [glueOrPieces] = providedArgs;
+        actualPieces = glueOrPieces;
     }
-    if (typeof pieces === 'object') {
-        if (Object.prototype.toString.call(pieces) === '[object Array]') {
-            return pieces.join(glue)
-        }
-        for (i in pieces) {
-            retVal += tGlue + pieces[i]
-            tGlue = glue
-        }
-        return retVal
+    else {
+        const [glueOrPieces, pieces] = providedArgs;
+        actualGlue = String(glueOrPieces ?? '');
+        actualPieces = pieces;
     }
-    return pieces
+    if (typeof actualPieces === 'object' && actualPieces !== null) {
+        if (Array.isArray(actualPieces)) {
+            return actualPieces.join(actualGlue);
+        }
+        for (const key in actualPieces) {
+            retVal += tGlue + actualPieces[key];
+            tGlue = actualGlue;
+        }
+        return retVal;
+    }
+    return String(actualPieces);
 }

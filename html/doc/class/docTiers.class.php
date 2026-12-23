@@ -59,7 +59,7 @@ class docTiers {
             [html_structures::a_link("https://github.com/tj/php-selector", "SelectorDOM", "", "", true), "1.1.6", "tj", "PHP", $licences[0]],
             [html_structures::a_link("https://tutorialzine.com/2011/09/shuffle-letters-effect-jquery", "Shuffleletters", "", "", true), "1.0", "Martin Angelov", "JS", $licences[0]],
             [html_structures::a_link("https://github.com/christopherwk210/SimpleParallax", "SimpleParallax", "", "", true), "0.1", "Chris Anselmo (christopherwk210)", "JS", $licences[0]],
-            [html_structures::a_link("https://www.smarty.net", "Smarty", "", "", true), "4.6.0", "Uwe Tews, Rodney Rehm", "PHP", $licences[2]],
+            [html_structures::a_link("https://www.smarty.net", "Smarty", "", "", true), "4.6.5", "Uwe Tews, Rodney Rehm", "PHP", $licences[2]],
             [html_structures::a_link("https://jonobr1.com/stalactite/", "Stalactite", "", "", true), "0.1", "Jono Brandel", "JS", $licences[4]],
             [html_structures::a_link("https://github.com/stripe/stripe-php", "Stripe", "", "", true), "24.0.0", "Stripe, Inc", "PHP", $licences[0]],
             [html_structures::a_link("https://summernote.org/", "Summernote", "", "", true), "0.9.1", "Summernote Team", "JS", $licences[0]],

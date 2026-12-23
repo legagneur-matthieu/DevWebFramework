@@ -47,13 +47,29 @@ class sms_gateway {
 
     /**
      * Envoi un SMS par URL
-     * @param array $params tableau contenant les informations d'envoi ( array("phone"=>"0654321987","text"=>"le sms",["psw"=>"motdepasse"]) )
-     * @param string $methode get ou post, post par defaut
+     * @param array $params tableau contenant les informations d'envoi ( array("phone"=>"0654321987","text"=>"le sms",["psw"=>"motdepasse"],["file"=>"/chemin/photo.jpg"]) )
+     * "file" (facultatif) : chemin local d'un fichier multimédia (MMS), converti en data URI et envoyé en POST
+     * @param string $methode get ou post, post par defaut (post forcé si "file" est renseigné)
      * @param boolean $ssl utiliser le protocole HTTPS ? (true ou false, false par défaut)
      * @return boolean succès ou echec ( si echec, verifiez la configuration du gateway)
      */
     public function send_by_url($params, $methode = "post", $ssl = false) {
         $return = false;
+        if (!empty($params["file"])) {
+            if (!str_starts_with($params["file"], "data:")) {
+                $path = $params["file"];
+                if (!is_file($path) or !is_readable($path)) {
+                    return false;
+                }
+                $content = @file_get_contents($path);
+                $mime = @mime_content_type($path);
+                if ($content === false or $content === "" or empty($mime)) {
+                    return false;
+                }
+                $params["file"] = "data:" . $mime . ";base64," . base64_encode($content);
+            }
+            $methode = "post";
+        }
         if ($r = $this->is_runing()) {
             if ($methode == "post") {
                 $return = service::HTTP_POST_REQUEST(($ssl ? "https://" : "http://") . $this->gateway["host"] . ":" . $this->gateway["port"] . "/" . $this->gateway["page_send"], $params);

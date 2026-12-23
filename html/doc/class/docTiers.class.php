@@ -35,7 +35,7 @@ class docTiers {
             [html_structures::a_link("http://www.flotcharts.org", "Flot", "", "", true), "4.2.6", "IOLA and Ole Laursen", "JS", $licences[0]],
             [html_structures::a_link("https://github.com/yconst/Freetile", "Freetile", "", "", true), "0.3.1", "Ioannis (Yannis) Chatzikonstantinou", "JS", $licences[10]],
             [html_structures::a_link("https://fullcalendar.io", "Fullcalendar", "", "", true), "6.1.22", "Adam Shaw", "JS", $licences[0]],
-            [html_structures::a_link("https://github.com/googleapis/google-api-php-client", "Google OAuth SDK (PHP 8.1)", "", "", true), "2.20.1", "Google", "PHP", $licences[4]],
+            [html_structures::a_link("https://github.com/googleapis/google-api-php-client", "Google OAuth SDK (PHP 8.1)", "", "", true), "2.20.3", "Google", "PHP", $licences[4]],
             [html_structures::a_link("https://jquery.com", "JQuery", "", "", true), "3.8.0", "jQuery Foundation", "JS", $licences[0]],
             [html_structures::a_link("http://www.kamaikinproject.ru", "jQuery.BBCode", "", "", true), "0.2", "Kamaikin Project", "JS", $licences[10]],
             [html_structures::a_link("https://github.com/carhartl/jquery-cookie", "Jquery.cookie", "", "", true), "1.4.1", "Klaus Hartl", "JS", $licences[0]],

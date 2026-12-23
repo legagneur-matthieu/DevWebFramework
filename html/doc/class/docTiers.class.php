@@ -61,7 +61,7 @@ class docTiers {
             [html_structures::a_link("https://github.com/christopherwk210/SimpleParallax", "SimpleParallax", "", "", true), "0.1", "Chris Anselmo (christopherwk210)", "JS", $licences[0]],
             [html_structures::a_link("https://www.smarty.net", "Smarty", "", "", true), "4.6.0", "Uwe Tews, Rodney Rehm", "PHP", $licences[2]],
             [html_structures::a_link("https://jonobr1.com/stalactite/", "Stalactite", "", "", true), "0.1", "Jono Brandel", "JS", $licences[4]],
-            [html_structures::a_link("https://github.com/stripe/stripe-php", "Stripe", "", "", true), "20.3.2", "Stripe, Inc", "PHP", $licences[0]],
+            [html_structures::a_link("https://github.com/stripe/stripe-php", "Stripe", "", "", true), "24.0.0", "Stripe, Inc", "PHP", $licences[0]],
             [html_structures::a_link("https://summernote.org/", "Summernote", "", "", true), "0.9.1", "Summernote Team", "JS", $licences[0]],
             [html_structures::a_link("https://www.tiny.cloud/", "TinyMCE", "", "", true), "7.9.3", "TinyMCE", "JS", $licences[1]],
             [html_structures::a_link("https://github.com/talkjs/country-flag-emoji-polyfill", "Twemoji Flags", "", "", true), "<em>n/c</em>", "Twitter, Inc. / TalkJS", "CSS", $licences[10]],

@@ -22,7 +22,7 @@ class docTiers {
             [html_structures::a_link("https://bootswatch.com", "Bootswatch", "", "", true), "5.3.8", "Thomas Park", "CSS", $licences[0]],
             [html_structures::a_link("https://github.com/Gregwar/Captcha", "Captcha", "", "", true), "1.3.0", "Gregwar", "PHP", $licences[0]],
             [html_structures::a_link("https://ckeditor.com/ckeditor-4/", "Ckeditor", "", "", true), "4.22.1", "Frederico Knabben", "JS", $licences[1]],
-            [html_structures::a_link("https://github.com/Cerdic/CSSTidy", "CSSTidy", "", "", true), "2.2.1", "Cedric Morin", "PHP", $licences[2]],
+            [html_structures::a_link("https://github.com/Cerdic/CSSTidy", "CSSTidy", "", "", true), "3.1.1", "Cedric Morin", "PHP", $licences[2]],
             [html_structures::a_link("https://js.cytoscape.org", "Cytoscape", "", "", true), "3.35.1", "The Cytoscape Consortium", "JS", $licences[10]],
             [html_structures::a_link("https://www.datatables.net", "Datatable", "", "", true), "2.3.8", "SpryMedia Limited", "JS", $licences[10]],
             [html_structures::a_link("https://github.com/trentrichardson/jQuery-Timepicker-Addon", "Datetimepicker", "", "", true), "1.6.3", "Trent Richardson", "JS", $licences[0]],

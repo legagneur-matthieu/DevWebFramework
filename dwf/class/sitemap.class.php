@@ -40,7 +40,7 @@ class sitemap extends singleton {
         $this->_file = $_SERVER["DOCUMENT_ROOT"] . "/sitemap.xml";
 
         if (file_exists($this->_file)) {
-            ($dom = new DOMDocument())->load($this->_file);
+            @($dom = new DOMDocument())->load($this->_file);
             foreach ($dom->getElementsByTagName("url") as $url) {
                 $title = $url->getElementsByTagName("title")->item(0);
                 $this->_urls[] = [
@@ -154,7 +154,7 @@ class sitemap extends singleton {
                 $sitemapContent .= "\t</url>\n";
             }
             $sitemapContent .= "</urlset>";
-            file_put_contents($this->_file, $sitemapContent);
+            file_put_contents($this->_file, $sitemapContent, LOCK_EX);
         }
     }
 }

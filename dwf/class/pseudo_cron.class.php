@@ -48,11 +48,12 @@ class pseudo_cron extends singleton {
                     mkdir($file);
                 }
                 if (!file_exists($file = "./class/pcron/pcron.json")) {
-                    file_put_contents($file, "[]");
+                    file_put_contents($file, "[]", LOCK_EX);
                 }
                 $this->_rp = realpath($file);
                 dwf_exception::check_file_writed($file);
-                $this->_pcron = json_decode(file_get_contents($file), true);
+                $decoded = json_decode((string) @file_get_contents($file), true);
+                $this->_pcron = (is_array($decoded) ? $decoded : []);
                 break;
             case "sql":
             default:
@@ -91,7 +92,7 @@ class pseudo_cron extends singleton {
         switch ($this->_db) {
             case "json":
                 $this->_pcron[] = ["hkey" => $hkey, "mt" => 0];
-                file_put_contents($this->_rp, json_encode($this->_pcron));
+                file_put_contents($this->_rp, json_encode($this->_pcron), LOCK_EX);
                 break;
             case "sql":
             default:
@@ -114,7 +115,7 @@ class pseudo_cron extends singleton {
                         break;
                     }
                 }
-                file_put_contents($this->_rp, json_encode($this->_pcron));
+                file_put_contents($this->_rp, json_encode($this->_pcron), LOCK_EX);
                 break;
             case "sql":
             default:
@@ -222,7 +223,7 @@ class pseudo_cron extends singleton {
                         $pcron[] = $value;
                     }
                 }
-                file_put_contents($this->_rp, json_encode($pcron));
+                file_put_contents($this->_rp, json_encode($pcron), LOCK_EX);
                 break;
             case "sql":
             default:

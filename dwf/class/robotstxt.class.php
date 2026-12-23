@@ -18,9 +18,9 @@ class robotstxt {
             $content .= "Sitemap: {$protocol}{$domain}/sitemap.xml";
         }
         if (!file_exists($robots = $_SERVER["DOCUMENT_ROOT"] . "/robots.txt")) {
-            file_put_contents($robots, $content);
+            file_put_contents($robots, $content, LOCK_EX);
         } elseif ((time() - filemtime($robots)) > 86400) {
-            file_put_contents($robots, $content);
+            file_put_contents($robots, $content, LOCK_EX);
         }
     }
 }

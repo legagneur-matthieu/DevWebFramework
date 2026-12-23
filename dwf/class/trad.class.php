@@ -42,10 +42,11 @@ class trad extends singleton {
                 $file = "lang/" . session::get_lang() . ".json";
                 if (!file_exists($file)) {
                     mkdir("lang");
-                    file_put_contents($file, "{}");
+                    file_put_contents($file, "{}", LOCK_EX);
                 }
                 dwf_exception::check_file_writed($file);
-                $this->_lang = json_decode(file_get_contents($file), true);
+                $decoded = json_decode((string) @file_get_contents($file), true);
+                $this->_lang = (is_array($decoded) ? $decoded : []);
                 break;
             default:
                 break;
@@ -79,12 +80,13 @@ class trad extends singleton {
                                 $data[$value["key"]] = $value["value"];
                             }
                         }
-                        file_put_contents("lang/" . $_GET["lang"] . ".json", json_encode($data));
+                        file_put_contents("lang/" . $_GET["lang"] . ".json", json_encode($data), LOCK_EX);
                         js::alert("Le fichier de traduction a bien été mis à jour");
                         js::redir(application::get_url(array("lang")));
                     } else {
                         if (file_exists($file = "lang/" . $_GET["lang"] . ".json")) {
-                            $lang = json_decode(file_get_contents($file), true);
+                            $decoded = json_decode((string) @file_get_contents($file), true);
+                            $lang = (is_array($decoded) ? $decoded : []);
                             //js::datatable();
                             ?>
                             <h2>Fichier de traduction <?= htmlspecialchars($_GET["lang"]); ?></h2>
@@ -147,7 +149,7 @@ class trad extends singleton {
                     if (isset($_POST["add_lang"])) {
                         $file = "lang/" . ($add_lang = strtr($_POST["add_lang"], array("." => "", "/" => "", "\\" => "", "'" => "", '"' => ""))) . ".json";
                         if (!file_exists($file)) {
-                            file_put_contents($file, "{}");
+                            file_put_contents($file, "{}", LOCK_EX);
                             js::alert("Le fichier de traduction a bien été créé");
                             js::redir(application::get_url() . "lang=" . $add_lang);
                         } else {

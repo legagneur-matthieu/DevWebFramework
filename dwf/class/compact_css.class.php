@@ -99,7 +99,7 @@ class compact_css extends singleton {
             }
             $content = self::css_minify($content);
             $content = strtr($content, ['/}' => "}"]);
-            file_put_contents($filename, $content);
+            file_put_contents($filename, $content, LOCK_EX);
             dwf_exception::check_file_writed($filename);
         }
         return $filename;
@@ -115,8 +115,8 @@ class compact_css extends singleton {
         }
         $filename = $this->get_base() . "src/compact/c_" . $fc . "_" . sha1(implode("&", $_GET)) . ".css";
         $custom = self::css_minify(implode(" ", $this->_custom));
-        if (!file_exists($filename) or sha1($custom) !== sha1(file_get_contents($filename))) {
-            file_put_contents($filename, $custom);
+        if (!file_exists($filename) or sha1($custom) !== sha1((string) @file_get_contents($filename))) {
+            file_put_contents($filename, $custom, LOCK_EX);
         }
         return $filename;
     }

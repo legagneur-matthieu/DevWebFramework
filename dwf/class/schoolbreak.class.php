@@ -37,11 +37,12 @@ class schoolbreak {
             }
             if (count($scoolbreak)) {
                 ksort($scoolbreak);
-                file_put_contents($filename, json_encode($scoolbreak));
+                file_put_contents($filename, json_encode($scoolbreak), LOCK_EX);
             }
         }
         if (file_exists($filename)) {
-            $scoolbreak = json_decode(file_get_contents($filename), true);
+            $decoded = json_decode((string) @file_get_contents($filename), true);
+            $scoolbreak = (is_array($decoded) ? $decoded : []);
             $data = [];
             foreach ($scoolbreak as $sb) {
                 if ($sb["end"] >= time()) {

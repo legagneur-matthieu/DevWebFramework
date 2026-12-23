@@ -19,9 +19,10 @@ class bunnyfonts {
     private static function load_list() {
         if (!self::$_list) {
             if (!file_exists($json_file = __DIR__ . "/fonts/bunnyfonts.json")) {
-                file_put_contents($json_file, file_get_contents("https://fonts.bunny.net/list"));
+                file_put_contents($json_file, file_get_contents("https://fonts.bunny.net/list"), LOCK_EX);
             }
-            self::$_list = json_decode(file_get_contents(__DIR__ . "/fonts/bunnyfonts.json"), true);
+            $decoded = json_decode((string) @file_get_contents(__DIR__ . "/fonts/bunnyfonts.json"), true);
+            self::$_list = (is_array($decoded) ? $decoded : []);
         }
     }
 
@@ -63,7 +64,7 @@ class bunnyfonts {
                     $url = "https://fonts.bunny.net/{$fname}/files/";
                     foreach (["woff2", "woff"] as $ext) {
                         if (!file_exists($wfile = "{$dir}/{$filename}.{$ext}")) {
-                            file_put_contents($wfile, file_get_contents("{$url}{$filename}.{$ext}"));
+                            file_put_contents($wfile, file_get_contents("{$url}{$filename}.{$ext}"), LOCK_EX);
                         }
                     }
                     compact_css::get_instance()->add_style("/* latin */ "

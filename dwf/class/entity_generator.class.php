@@ -504,7 +504,7 @@ class entity_generator {
      * @param string $class Contenu
      */
     private static function write($file, $class) {
-        file_put_contents($file, $class);
+        file_put_contents($file, $class, LOCK_EX);
         dwf_exception::check_file_writed($file);
     }
 

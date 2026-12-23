@@ -40,7 +40,7 @@ class log_file {
      * @param string $message message à écrire dans le log
      */
     private function write_log($type, $message) {
-        file_put_contents($this->_log, date("Y/m/d H:i:s") . " " . $type . " ( " . $this->_ip_client . " ) " . $message . "\n", FILE_APPEND);
+        file_put_contents($this->_log, date("Y/m/d H:i:s") . " " . $type . " ( " . $this->_ip_client . " ) " . $message . "\n", FILE_APPEND | LOCK_EX);
     }
 
     /**

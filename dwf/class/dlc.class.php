@@ -98,7 +98,7 @@ class dlc {
         foreach ($data as $url) {
             $dlc->addLink($dm, $package, $url);
         }
-        file_put_contents($filename, $dlc->createDLC($dm));
+        file_put_contents($filename, $dlc->createDLC($dm), LOCK_EX);
         unlink(dlc::dlc_cache_keys_filename);
     }
 
@@ -114,7 +114,7 @@ class dlc {
         foreach ($data as $url) {
             $dlc->addLink($dm, $package, $url);
         }
-        file_put_contents($filename, $dlc->createCCF($dm));
+        file_put_contents($filename, $dlc->createCCF($dm), LOCK_EX);
     }
 
     /**
@@ -129,7 +129,7 @@ class dlc {
         foreach ($data as $url) {
             $dlc->addLink($dm, $package, $url);
         }
-        file_put_contents($filename, $dlc->createRSDF($dm));
+        file_put_contents($filename, $dlc->createRSDF($dm), LOCK_EX);
     }
 
     // Add error
@@ -294,9 +294,13 @@ class dlc {
                 return $this->addError('(setDLCKey2Cache) Can not open file ' . self::dlc_cache_keys_filename);
             }
             $strCacheContent = $strPlainKey . chr(13) . $strEncryptKey . chr(13) . time();
+            flock($hdlFile, LOCK_EX);
             if (!fwrite($hdlFile, $strCacheContent)) {
+                flock($hdlFile, LOCK_UN);
+                fclose($hdlFile);
                 return $this->addError('(setDLCKey2Cache) Can not write in file ' . self::dlc_cache_keys_filename);
             }
+            flock($hdlFile, LOCK_UN);
             fclose($hdlFile);
         } else {
             return $this->addError('(setDLCKey2Cache) file ' . self::dlc_cache_keys_filename . ' not writeable');

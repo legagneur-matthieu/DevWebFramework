@@ -156,7 +156,7 @@ class writer extends singleton {
         foreach ($this->_buffer as $file => $content) {
             $cible = $this->resolve_in_root($file);
             if ($cible !== false) {
-                file_put_contents($cible, $content);
+                file_put_contents($cible, $content, LOCK_EX);
             }
         }
         $this->clear();

@@ -65,10 +65,11 @@ class export_dwf {
             $projet = strtr($_SERVER["SCRIPT_NAME"], ["/index.php" => "", "/" => ""]);
             if (!empty($projet)) {
                 if (!file_exists($json = __DIR__ . "/export_dwf/{$projet}.json")) {
-                    file_put_contents($json, "[]");
+                    file_put_contents($json, "[]", LOCK_EX);
                 }
-                if (!self::$_files) {
-                    self::$_files = json_decode(file_get_contents($json), true);
+                if (self::$_files === false) {
+                    $decoded = json_decode((string) @file_get_contents($json), true);
+                    self::$_files = (is_array($decoded) ? $decoded : []);
                     self::$_writer = new class($json) {
 
                         private $_json;
@@ -79,7 +80,7 @@ class export_dwf {
 
                         public function __destruct() {
                             if (export_dwf::is_changed()) {
-                                file_put_contents($this->_json, json_encode(export_dwf::get_files()));
+                                file_put_contents($this->_json, json_encode(export_dwf::get_files()), LOCK_EX);
                             }
                         }
                     };
@@ -123,7 +124,8 @@ class export_dwf {
         }
         $this->_zip->open($zip_file, ZipArchive::CREATE);
         $json = __DIR__ . "/export_dwf/{$project}.json";
-        $files = json_decode(file_get_contents($json));
+        $decoded = json_decode((string) @file_get_contents($json), true);
+        $files = (is_array($decoded) ? $decoded : []);
         $files = array_merge($files, [
             realpath("{$this->_base}/html/{$project}"),
             realpath("{$this->_base}/dwf/.htaccess"),

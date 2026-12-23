@@ -151,9 +151,10 @@ class phpini {
     private static function set_custom() {
         $file = __DIR__ . "/phpini/custom.json";
         if (!file_exists($file)) {
-            file_put_contents($file, "{}");
+            file_put_contents($file, "{}", LOCK_EX);
         }
-        self::$_ini[self::MODE_CUSTOM] = json_decode(file_get_contents($file), true);
+        $decoded = json_decode((string) @file_get_contents($file), true);
+        self::$_ini[self::MODE_CUSTOM] = (is_array($decoded) ? $decoded : []);
     }
 
     /**
@@ -229,7 +230,7 @@ class phpini {
             "post_max_size" => $_POST["post_max_size_qnt"] . $_POST["post_max_size_unit"],
             "session__gc_maxlifetime" => $_POST["session__gc_maxlifetime"]
         ];
-        file_put_contents(__DIR__ . "/phpini/custom.json", json_encode(self::$_ini[self::MODE_CUSTOM]));
+        file_put_contents(__DIR__ . "/phpini/custom.json", json_encode(self::$_ini[self::MODE_CUSTOM]), LOCK_EX);
         js::alertify_alert_redir("Le profil PHPini " . $_POST["profil_name"] . " a bien été créé / modifié", application::get_url(["new_profile"]));
     }
 

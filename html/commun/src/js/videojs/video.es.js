@@ -1,6 +1,6 @@
 /**
  * @license
- * Video.js 8.24.1 <http://videojs.com/>
+ * Video.js 8.24.2 <http://videojs.com/>
  * Copyright 2010-present Video.js contributors
  * Available under Apache License Version 2.0
  * <https://github.com/videojs/video.js/blob/main/LICENSE>
@@ -26,7 +26,7 @@ import { getId3Offset } from '@videojs/vhs-utils/es/id3-helpers';
 import { detectContainerForBytes, isLikelyFmp4MediaSegment } from '@videojs/vhs-utils/es/containers';
 import { ONE_SECOND_IN_TS } from 'mux.js/lib/utils/clock';
 
-var version$6 = "8.24.1";
+var version$6 = "8.24.2";
 
 /**
  * An Object that contains lifecycle hooks as keys which point to an array

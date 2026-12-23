@@ -65,7 +65,7 @@ class docTiers {
             [html_structures::a_link("https://summernote.org/", "Summernote", "", "", true), "0.9.1", "Summernote Team", "JS", $licences[0]],
             [html_structures::a_link("https://www.tiny.cloud/", "TinyMCE", "", "", true), "7.9.3", "TinyMCE", "JS", $licences[1]],
             [html_structures::a_link("https://github.com/talkjs/country-flag-emoji-polyfill", "Twemoji Flags", "", "", true), "<em>n/c</em>", "Twitter, Inc. / TalkJS", "CSS", $licences[10]],
-            [html_structures::a_link("https://videojs.com/", "Videojs", "", "", true), "8.24.1", "Brightcove, Inc.", "JS", $licences[4]],
+            [html_structures::a_link("https://videojs.com/", "Videojs", "", "", true), "8.24.2", "Brightcove, Inc.", "JS", $licences[4]],
             [html_structures::a_link("http://richhollis.github.io/vticker/", "Vticker", "", "", true), "1.21", "Richard Hollis", "JS", $licences[0] . ", " . $licences[3]],
             [html_structures::a_link("https://github.com/Machy8/xhtml-formatter", "Xhtml-formatter", "", "", true), "1.0", "Vladimír Macháček", "PHP", $licences[3]],
                 ], "", "datatable") . html_structures::hr() .

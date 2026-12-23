@@ -1,6 +1,6 @@
 /**
  * @license
- * Video.js 8.24.1 <http://videojs.com/>
+ * Video.js 8.24.2 <http://videojs.com/>
  * Copyright 2010-present Video.js contributors
  * Available under Apache License Version 2.0
  * <https://github.com/videojs/video.js/blob/main/LICENSE>
@@ -38,7 +38,7 @@ var _extends__default = /*#__PURE__*/_interopDefaultLegacy(_extends);
 var _resolveUrl__default = /*#__PURE__*/_interopDefaultLegacy(_resolveUrl);
 var parseSidx__default = /*#__PURE__*/_interopDefaultLegacy(parseSidx);
 
-var version$6 = "8.24.1";
+var version$6 = "8.24.2";
 
 /**
  * An Object that contains lifecycle hooks as keys which point to an array

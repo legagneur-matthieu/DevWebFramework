@@ -1,6 +1,6 @@
 /**
  * @license
- * Video.js 8.24.1 <http://videojs.com/>
+ * Video.js 8.24.2 <http://videojs.com/>
  * Copyright 2010-present Video.js contributors
  * Available under Apache License Version 2.0
  * <https://github.com/videojs/video.js/blob/main/LICENSE>
@@ -16,7 +16,7 @@
   (global = typeof globalThis !== 'undefined' ? globalThis : global || self, global.videojs = factory());
 })(this, (function () { 'use strict';
 
-  var version$5 = "8.24.1";
+  var version$5 = "8.24.2";
 
   /**
    * An Object that contains lifecycle hooks as keys which point to an array
@@ -29954,7 +29954,7 @@
         ({
           tag() {
             // switch based on the tag type
-            (({
+            ({
               version() {
                 if (entry.version) {
                   this.manifest.version = entry.version;
@@ -30526,7 +30526,7 @@
                 });
                 this.warnOnMissingAttributes_('#EXT-X-I-FRAME-STREAM-INF', entry.attributes, ['BANDWIDTH', 'URI']);
               }
-            })[entry.tagType] || noop).call(self);
+            }[entry.tagType] || noop).call(self);
           },
           uri() {
             currentUri.uri = entry.uri;

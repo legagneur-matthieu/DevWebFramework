@@ -54,7 +54,7 @@ class docTiers {
             [html_structures::a_link("https://github.com/PHPMailer/PHPMailer", "Phpmailer", "", "", true), "7.5.0", "Marcus Bointon, Jim Jagielski, Andy Prevost, Brent R. Matzelle", "PHP", $licences[2]],
             [html_structures::a_link("http://phpqrcode.sourceforge.net/", "Phpqrcode", "", "", true), "1.1.4", "Dominik Dzienia", "PHP", $licences[2]],
             [html_structures::a_link("https://github.com/scottjehl/Respond", "Respond", "", "", true), "1.4.0", "Scott Jehl", "JS", $licences[0]],
-            [html_structures::a_link("https://revealjs.com/", "Reveal", "", "", true), "5.2.1", "Hakim El Hattab", "JS", $licences[0]],
+            [html_structures::a_link("https://revealjs.com/", "Reveal", "", "", true), "6.0.2", "Hakim El Hattab", "JS", $licences[0]],
             [html_structures::a_link("#", "ReversoLib", "", "", true), "1.0", "Dyrk", "PHP", "<em>Aucune</em>"],
             [html_structures::a_link("https://github.com/tj/php-selector", "SelectorDOM", "", "", true), "1.1.6", "tj", "PHP", $licences[0]],
             [html_structures::a_link("https://tutorialzine.com/2011/09/shuffle-letters-effect-jquery", "Shuffleletters", "", "", true), "1.0", "Martin Angelov", "JS", $licences[0]],

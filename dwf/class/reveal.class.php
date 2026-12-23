@@ -28,12 +28,12 @@ class reveal {
             compact_css::get_instance()->add_css_file($base . "dist/theme/$theme.css");
             foreach ([
         $base . "dist/reveal.js",
-        $base . "plugin/highlight/highlight.js",
-        $base . "plugin/markdown/markdown.js",
-        $base . "plugin/math/math.js",
-        $base . "plugin/notes/notes.js",
-        $base . "plugin/search/search.js",
-        $base . "plugin/zoom/zoom.js"
+        $base . "dist/plugin/highlight.js",
+        $base . "dist/plugin/markdown.js",
+        $base . "dist/plugin/math.js",
+        $base . "dist/plugin/notes.js",
+        $base . "dist/plugin/search.js",
+        $base . "dist/plugin/zoom.js"
             ] as $src) {
                 echo html_structures::script($src);
             }

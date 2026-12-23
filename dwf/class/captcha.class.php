@@ -28,10 +28,15 @@ class captcha {
      */
     public function __construct() {
         if (!self::$_called) {
-            include_once __DIR__ . "/Gregwar/Captcha/PhraseBuilderInterface.php";
-            include_once __DIR__ . "/Gregwar/Captcha/PhraseBuilder.php";
-            include_once __DIR__ . "/Gregwar/Captcha/CaptchaBuilderInterface.php";
-            include_once __DIR__ . "/Gregwar/Captcha/CaptchaBuilder.php";
+            spl_autoload_register(function ($class) {
+                $prefix = "Gregwar\\Captcha\\";
+                if (str_starts_with($class, $prefix)) {
+                    $file = __DIR__ . "/Gregwar/Captcha/" . str_replace("\\", "/", substr($class, strlen($prefix))) . ".php";
+                    if (is_file($file)) {
+                        include_once $file;
+                    }
+                }
+            });
             export_dwf::add_files([realpath(__DIR__ . "/Gregwar")]);
             self::$_called = true;
         }
